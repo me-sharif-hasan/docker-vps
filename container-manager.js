@@ -102,7 +102,9 @@ async function provisionContainer(uuid, deviceId, ip, { temporary = false } = {}
   // pro duration (see lib/entitlement.js) - isPro here is just for the
   // activity log/dashboard pill, not a duration decision.
   const isPro = entitlement.tier !== 'free'
-  const minutes = temporary ? settings.freeSessionMinutes : entitlement.durationMinutes
+  // A subscriber's extra throwaway lab gets the paid length, like any Pro perk.
+  const temporaryMinutes = entitlement.tier === 'free' ? settings.freeSessionMinutes : settings.proSessionMinutes
+  const minutes = temporary ? temporaryMinutes : entitlement.durationMinutes
   const durationMs = minutes * 60 * 1000
 
   const expiresAt = Date.now() + durationMs
