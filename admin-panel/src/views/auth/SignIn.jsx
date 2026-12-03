@@ -2,42 +2,55 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
+const input = 'mb-4 w-full rounded-xl border border-gray-200 bg-white/0 p-3 text-sm text-navy-700 outline-none focus:border-brand-500 dark:border-white/10 dark:text-white'
+
 export default function SignIn() {
+  const [mode, setMode] = useState('named')
   const [key, setKey] = useState('')
-  const { signIn, error, checking } = useAuth()
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [totp, setTotp] = useState('')
+  const [needsTotp, setNeedsTotp] = useState(false)
+  const { signIn, signInNamed, error, checking } = useAuth()
   const navigate = useNavigate()
 
   const submit = async (e) => {
     e.preventDefault()
-    const ok = await signIn(key)
-    if (ok) navigate('/', { replace: true })
+    if (mode === 'key') {
+      if (await signIn(key)) navigate('/', { replace: true })
+      return
+    }
+    const r = await signInNamed(username, password, needsTotp ? totp : undefined)
+    if (r === 'ok') navigate('/', { replace: true })
+    if (r === 'totp') setNeedsTotp(true)
   }
 
   return (
     <div className="flex h-screen w-full items-center justify-center bg-lightPrimary dark:bg-navy-900">
       <div className="w-full max-w-md rounded-[20px] bg-white p-8 shadow-3xl shadow-shadow-500 dark:bg-navy-800 dark:shadow-none">
         <h3 className="mb-1 text-2xl font-bold text-navy-700 dark:text-white">ServerKit Labs</h3>
-        <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">Enter your admin key to continue.</p>
+        <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
+          {mode === 'named' ? 'Sign in with your admin account.' : 'Shared admin key (legacy). Everything you do is logged as "admin-key", not as a person.'}
+        </p>
 
         <form onSubmit={submit}>
-          <label className="mb-2 block text-sm font-bold text-navy-700 dark:text-white">Admin key</label>
-          <input
-            type="password"
-            autoFocus
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-            className="mb-4 w-full rounded-xl border border-gray-200 bg-white/0 p-3 text-sm text-navy-700 outline-none focus:border-brand-500 dark:border-white/10 dark:text-white"
-            placeholder="ADMIN_KEY"
-          />
+          {mode === 'named' ? (
+            <>
+              <input autoFocus value={username} onChange={(e) => setUsername(e.target.value)} className={input} placeholder="Username" autoComplete="username" />
+              <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className={input} placeholder="Password" autoComplete="current-password" />
+              {needsTotp && <input value={totp} onChange={(e) => setTotp(e.target.value)} className={input} placeholder="6-digit code" inputMode="numeric" autoComplete="one-time-code" />}
+            </>
+          ) : (
+            <input type="password" autoFocus value={key} onChange={(e) => setKey(e.target.value)} className={input} placeholder="ADMIN_KEY" />
+          )}
           {error && <p className="mb-4 text-sm font-medium text-red-500">{error}</p>}
-          <button
-            type="submit"
-            disabled={checking}
-            className="w-full rounded-xl bg-brand-500 py-3 text-sm font-bold text-white transition hover:bg-brand-600 disabled:opacity-60"
-          >
+          <button type="submit" disabled={checking} className="w-full rounded-xl bg-brand-500 py-3 text-sm font-bold text-white transition hover:bg-brand-600 disabled:opacity-60">
             {checking ? 'Checking...' : 'Sign In'}
           </button>
         </form>
+        <button onClick={() => setMode(mode === 'named' ? 'key' : 'named')} className="mt-4 text-xs text-gray-500 underline">
+          {mode === 'named' ? 'Use the shared admin key instead' : 'Use a named account'}
+        </button>
       </div>
     </div>
   )

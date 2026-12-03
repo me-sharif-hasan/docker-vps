@@ -12,3 +12,7 @@ snapshot-log.json
 verified-entitlements.json
 lifetime-bandwidth.json
 admin-panel/dist/
+user-panel/dist/
+data/
+*.json.bak
+*.corrupt-*

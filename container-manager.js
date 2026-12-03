@@ -62,6 +62,10 @@ async function provisionContainer(uuid, deviceId, ip) {
     if (existingUuid) deviceSessions.delete(deviceId) // stale, session ended since
   }
 
+  // Admin maintenance switch: blocks NEW free labs only (an existing live
+  // session was already handed back above).
+  require('./lib/platform/gates').assertAcceptingNew(settings, 'lab')
+
   if (sessions.size >= MAX_CONCURRENT) {
     throw new Error('Maximum concurrent sessions reached. Try again later.')
   }
@@ -207,6 +211,9 @@ async function destroyContainer(uuid, isAutoExpiry = false) {
 function getConnectionDetails(uuid) {
   const persistedRecord = persistedLabs.touchPersistedLab(uuid)
   if (persistedRecord) {
+    if (require('./lib/secret-box').isSealed(persistedRecord.privateKey)) {
+      throw new Error('This server\'s access key cannot be read. Contact support.')
+    }
     return {
       uuid,
       host: process.env.HOST_IP || '127.0.0.1',

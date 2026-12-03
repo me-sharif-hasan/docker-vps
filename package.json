@@ -6,11 +6,12 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "test": "node --test"
+    "test": "node --import ./test/setup.mjs --test"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1164.0",
     "@aws-sdk/lib-storage": "^3.1164.0",
+    "@aws-sdk/s3-request-presigner": "^3.1184.0",
     "@fastify/cors": "^10.1.0",
     "@fastify/rate-limit": "^10.2.2",
     "@fastify/static": "^10.1.10",

@@ -8,6 +8,8 @@ const {
   isUuidConflict
 } = require('../container-manager')
 const { isValidUuid } = require('../validate')
+const { settings } = require('../settings')
+const { callerMayAccess } = require('../lib/lab-owner')
 
 // Everything under /labs/* - the JWT bearer guard for this prefix is
 // registered globally in server.js (see its comment on why the check is
@@ -100,7 +102,7 @@ module.exports = async function labsRoutes(app) {
         }
       }
     } catch (err) {
-      const statusCode = err.message.includes('banned') ? 403
+      const statusCode = err.message.includes('banned') || err.message.includes('suspended') ? 403
         : err.message.includes('Maximum concurrent') ? 503
         : err.message.includes('already exists') ? 409
         : 500
@@ -134,6 +136,13 @@ module.exports = async function labsRoutes(app) {
         success: false,
         error: 'Invalid UUID format.'
       })
+    }
+
+    // Optional ownership check (settings.requireDeviceHeader, off by default
+    // for compatibility with the shipped app). 404, not 403, so uuids
+    // cannot be probed.
+    if (!callerMayAccess(uuid, request.headers['x-device-id'], settings)) {
+      return reply.code(404).send({ success: false, error: 'Session not found' })
     }
 
     try {
@@ -170,6 +179,13 @@ module.exports = async function labsRoutes(app) {
         success: false,
         error: 'Invalid UUID format.'
       })
+    }
+
+    // Optional ownership check (settings.requireDeviceHeader, off by default
+    // for compatibility with the shipped app). 404, not 403, so uuids
+    // cannot be probed.
+    if (!callerMayAccess(uuid, request.headers['x-device-id'], settings)) {
+      return reply.code(404).send({ success: false, error: 'Session not found' })
     }
 
     try {

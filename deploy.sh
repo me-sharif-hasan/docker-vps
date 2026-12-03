@@ -45,6 +45,13 @@ npm run build
 cd ..
 
 echo ""
+echo "=== Building user panel ==="
+cd user-panel
+npm install
+npm run build
+cd ..
+
+echo ""
 echo "=== Service Status ==="
 # Check if pm2 is available
 if command -v pm2 &> /dev/null; then

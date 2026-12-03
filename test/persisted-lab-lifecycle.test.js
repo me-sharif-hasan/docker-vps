@@ -53,7 +53,10 @@ snapshotStore.uploadSnapshotStream = async (uuid) => ({
   sizeBytes: uploadSizeBytes
 })
 snapshotStore.deleteSnapshot = async () => {}
-snapshotStore.downloadSnapshotToFile = async () => downloadSnapshotFound
+snapshotStore.deleteObject = async () => {}
+snapshotStore.pruneBackups = async () => []
+snapshotStore.listBackups = async () => downloadSnapshotFound ? [{ key: 'k', sizeBytes: 10, createdAt: 1, legacy: false }] : []
+snapshotStore.downloadBackupToFile = async () => true
 
 firewallPorts.closeFirewallPort = async () => {}
 firewallPorts.openFirewallPort = async () => {}

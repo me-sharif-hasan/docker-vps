@@ -2,11 +2,13 @@
 
 const fs = require('fs')
 const path = require('path')
+const { loadJson, saveJson } = require('./lib/json-store')
+const { storePath } = require('./lib/store-path')
 
 // Single shared settings.json — both server.js (admin routes) and
 // container-manager.js (session duration lookup) need the same live
 // object, not two independently-loaded copies that can drift.
-const SETTINGS_FILE = path.join(__dirname, 'settings.json')
+const SETTINGS_FILE = storePath('settings.json')
 
 // proDeviceIds = grandfathered lifetime-pro cohort (ad_free_forever buyers).
 // subscriberDeviceIds = active serverkit_pro_plus subscribers. Both are
@@ -35,24 +37,48 @@ function applyDefaults (loaded) {
   // on the currently-live app build. Flip this on only once that update has
   // actually shipped.
   if (typeof loaded.persistedLabsEnabled !== 'boolean') loaded.persistedLabsEnabled = false
+  // Backups of running saved servers: how often, and how many versions are
+  // kept per server (never fewer than 1).
+  if (typeof loaded.backupIntervalHours !== 'number' || loaded.backupIntervalHours < 1) loaded.backupIntervalHours = 24
+  if (typeof loaded.backupRetention !== 'number' || loaded.backupRetention < 1) loaded.backupRetention = 3
+  // Off by default so the currently shipped app keeps working: when on,
+  // GET/DELETE /labs/:uuid require an x-device-id header matching the
+  // server's owner. Turn on only after the app sends that header.
+  if (typeof loaded.requireDeviceHeader !== 'boolean') loaded.requireDeviceHeader = false
+  // Platform / App Server switches (all default to "no change from today").
+  if (typeof loaded.maintenanceMode !== 'boolean') loaded.maintenanceMode = false // blocks NEW servers only
+  if (typeof loaded.salesPaused !== 'boolean') loaded.salesPaused = false // blocks NEW paid servers only
+  if (typeof loaded.maxServers !== 'number' || loaded.maxServers < 1) loaded.maxServers = null // null = unlimited
+  if (typeof loaded.applyPlanLimits !== 'boolean') loaded.applyPlanLimits = false // see lib/platform/plans.js
+  if (typeof loaded.portForwardingEnforced !== 'boolean') loaded.portForwardingEnforced = false // only true once a host layer exists
+  if (typeof loaded.forwardPortStart !== 'number') loaded.forwardPortStart = 40000
+  if (typeof loaded.forwardPortEnd !== 'number') loaded.forwardPortEnd = 44999
+  if (typeof loaded.udpRequestsOpen !== 'boolean') loaded.udpRequestsOpen = false // UDP is a later phase; users cannot even request it until this is on
+  if (typeof loaded.domainRoutingEnabled !== 'boolean') loaded.domainRoutingEnabled = false // true only once the HTTPS proxy exists
+  if (typeof loaded.sitesDomain !== 'string') loaded.sitesDomain = '' // e.g. labs-sites.example - user sites live here, not on the panel domain
+  if (typeof loaded.panelDomain !== 'string') loaded.panelDomain = ''
+  if (typeof loaded.publicIp !== 'string') loaded.publicIp = ''
+  if (!Array.isArray(loaded.blockedDomains)) loaded.blockedDomains = []
+  if (typeof loaded.maxDomainsPerServer !== 'number') loaded.maxDomainsPerServer = 5
+  if (typeof loaded.accountDeletionDelayDays !== 'number') loaded.accountDeletionDelayDays = 7
+  if (typeof loaded.accountDeletionSweepEnabled !== 'boolean') loaded.accountDeletionSweepEnabled = false // destructive: off until you turn it on
+  if (typeof loaded.backupVerifyEnabled !== 'boolean') loaded.backupVerifyEnabled = false
+  if (typeof loaded.backupVerifyIntervalDays !== 'number' || loaded.backupVerifyIntervalDays < 1) loaded.backupVerifyIntervalDays = 7
   return loaded
 }
 
 function loadSettings () {
-  try {
-    const loaded = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8'))
-    return applyDefaults(loaded)
-  } catch {
-    return applyDefaults({
-      skipDebugPackages: process.env.SKIP_DEBUG_PACKAGES === 'true' || false
-    })
-  }
+  const loaded = loadJson(SETTINGS_FILE, null)
+  if (loaded && typeof loaded === 'object') return applyDefaults(loaded)
+  return applyDefaults({
+    skipDebugPackages: process.env.SKIP_DEBUG_PACKAGES === 'true'
+  })
 }
 
 const settings = loadSettings()
 
 function saveSettings () {
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(settings, null, 2))
+  saveJson(SETTINGS_FILE, settings)
 }
 
-module.exports = { settings, saveSettings }
+module.exports = { settings, saveSettings, SETTINGS_FILE }

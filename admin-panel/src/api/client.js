@@ -18,6 +18,19 @@ export function clearAdminKey() {
   localStorage.removeItem(KEY_STORAGE)
 }
 
+// Named-admin session token (roles + audit under the admin's own name).
+// sessionStorage: closing the tab signs out.
+const TOKEN_STORAGE = 'serverkit_admin_token'
+export const getAdminToken = () => sessionStorage.getItem(TOKEN_STORAGE) || ''
+export const setAdminToken = (t) => sessionStorage.setItem(TOKEN_STORAGE, t)
+export const clearAdminToken = () => sessionStorage.removeItem(TOKEN_STORAGE)
+export const hasCredentials = () => !!(getAdminToken() || getAdminKey())
+
+function authHeaders() {
+  const token = getAdminToken()
+  return token ? { Authorization: `Bearer ${token}` } : { 'x-admin-key': getAdminKey() }
+}
+
 class ApiError extends Error {
   constructor(message, status) {
     super(message)
@@ -25,20 +38,19 @@ class ApiError extends Error {
   }
 }
 
-async function request(path, { method = 'GET', body } = {}) {
+async function request(path, { method = 'GET', body, anon = false } = {}) {
   const res = await fetch(path, {
     method,
-    headers: {
-      'Content-Type': 'application/json',
-      'x-admin-key': getAdminKey()
-    },
-    body: body ? JSON.stringify(body) : undefined
+    headers: { 'Content-Type': 'application/json', ...(anon ? {} : authHeaders()) },
+    body: body !== undefined ? JSON.stringify(body) : undefined
   })
 
   const json = await res.json().catch(() => null)
 
-  if (res.status === 401) {
+  if (res.status === 401 && !anon) {
     clearAdminKey()
+    clearAdminToken()
+    window.dispatchEvent(new Event('admin-signed-out'))
     throw new ApiError(json?.error || 'Unauthorized', 401)
   }
   if (!res.ok || !json?.success) {
@@ -94,7 +106,64 @@ export const api = {
   getActivity: (limit = 200) => request(`/api/admin/activity?limit=${limit}`),
   getSuspicious: () => request('/api/admin/suspicious'),
   getFirewallStatus: () => request('/api/admin/firewall-status'),
-  getSnapshotFailures: (limit = 100) => request(`/api/admin/snapshot-failures?limit=${limit}`)
+  getSnapshotFailures: (limit = 100) => request(`/api/admin/snapshot-failures?limit=${limit}`),
+
+  // ── Platform (App Server) ────────────────────────────────────────────
+  login: (username, password, totp) => request('/api/admin/auth/login', { method: 'POST', body: { username, password, totp }, anon: true }),
+  me: () => request('/api/admin/auth/me'),
+  twoFaStart: () => request('/api/admin/auth/2fa/start', { method: 'POST' }),
+  twoFaConfirm: (code) => request('/api/admin/auth/2fa/confirm', { method: 'POST', body: { code } }),
+  bootstrap: (username, password) => request('/api/admin/auth/bootstrap', { method: 'POST', body: { username, password } }),
+  admins: () => request('/api/admin/admins'),
+  createAdmin: (body) => request('/api/admin/admins', { method: 'POST', body }),
+  updateAdmin: (id, body) => request(`/api/admin/admins/${id}`, { method: 'PATCH', body }),
+  removeAdmin: (id) => request(`/api/admin/admins/${id}`, { method: 'DELETE' }),
+
+  users: (q = '') => request(`/api/admin/users?q=${encodeURIComponent(q)}`),
+  user: (id) => request(`/api/admin/users/${id}`),
+  cancelUserDeletion: (id) => request(`/api/admin/users/${id}/deletion/cancel`, { method: 'POST' }),
+  revokeUserSessions: (id) => request(`/api/admin/users/${id}/sessions/revoke`, { method: 'POST' }),
+
+  fleet: () => request('/api/admin/fleet'),
+  fleetAction: (uuid, action) => request(`/api/admin/fleet/${uuid}/${action}`, { method: 'POST' }),
+
+  plans: () => request('/api/admin/plans'),
+  createPlan: (body) => request('/api/admin/plans', { method: 'POST', body }),
+  updatePlan: (id, body) => request(`/api/admin/plans/${id}`, { method: 'PATCH', body }),
+  removePlan: (id) => request(`/api/admin/plans/${id}`, { method: 'DELETE' }),
+
+  ledger: () => request('/api/admin/billing/ledger'),
+  grants: () => request('/api/admin/billing/grants'),
+  createGrant: (body) => request('/api/admin/billing/grants', { method: 'POST', body }),
+  revokeGrant: (id) => request(`/api/admin/billing/grants/${id}/revoke`, { method: 'POST' }),
+
+  capacity: () => request('/api/admin/capacity'),
+  backupsOverview: () => request('/api/admin/backups'),
+
+  abuse: () => request('/api/admin/abuse'),
+  resolveReport: (id, note) => request(`/api/admin/abuse/reports/${id}/resolve`, { method: 'POST', body: { note } }),
+  udp: () => request('/api/admin/udp'),
+  decideUdp: (uuid, decision, note) => request(`/api/admin/udp/${uuid}/decision`, { method: 'POST', body: { decision, note } }),
+  revokeUdp: (uuid, note) => request(`/api/admin/udp/${uuid}/revoke`, { method: 'POST', body: { note } }),
+
+  domains: () => request('/api/admin/domains'),
+  blockDomain: (domain) => request('/api/admin/domains/block', { method: 'POST', body: { domain } }),
+  unblockDomain: (domain) => request('/api/admin/domains/unblock', { method: 'POST', body: { domain } }),
+  takedownDomain: (id) => request(`/api/admin/domains/${id}`, { method: 'DELETE' }),
+
+  ops: () => request('/api/admin/ops'),
+  setOps: (body) => request('/api/admin/ops/settings', { method: 'POST', body }),
+  announce: (body) => request('/api/admin/ops/announcements', { method: 'POST', body }),
+  removeAnnouncement: (id) => request(`/api/admin/ops/announcements/${id}`, { method: 'DELETE' }),
+  testAlert: () => request('/api/admin/ops/test-alert', { method: 'POST' }),
+
+  audit: (q = '', limit = 200) => request(`/api/admin/audit?limit=${limit}&q=${encodeURIComponent(q)}`),
+  verifyAudit: () => request('/api/admin/audit/verify'),
+
+  tickets: (status = '') => request(`/api/admin/tickets${status ? `?status=${status}` : ''}`),
+  ticket: (id) => request(`/api/admin/tickets/${id}`),
+  replyTicket: (id, body) => request(`/api/admin/tickets/${id}/reply`, { method: 'POST', body: { body } }),
+  setTicketStatus: (id, status) => request(`/api/admin/tickets/${id}/status`, { method: 'POST', body: { status } })
 }
 
 export { ApiError }

@@ -2,7 +2,7 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { usedProjectIds, nextProjectId } = require('../lib/disk-quota')
+const { usedProjectIds, nextProjectId, reserveProjectId } = require('../lib/disk-quota')
 const { PROJECT_ID_BASE, MAX_CONCURRENT } = require('../lib/constants')
 
 test.afterEach(() => {
@@ -23,7 +23,19 @@ test('nextProjectId reuses an id freed by the caller (usedProjectIds.delete)', (
   assert.notEqual(second, first)
 })
 
-test('nextProjectId throws once the pool (2x MAX_CONCURRENT) is exhausted', () => {
-  for (let i = 0; i < MAX_CONCURRENT * 2; i++) nextProjectId()
-  assert.throws(() => nextProjectId(), /No available disk-quota project ids/)
+test('nextProjectId pool is far larger than the concurrent-lab cap (saved servers keep ids)', () => {
+  const ids = new Set()
+  for (let i = 0; i < MAX_CONCURRENT * 10; i++) ids.add(nextProjectId())
+  assert.equal(ids.size, MAX_CONCURRENT * 10)
+})
+
+test('nextProjectId throws once the whole pool is exhausted', () => {
+  assert.throws(() => { for (let i = 0; i < 6000; i++) nextProjectId() }, /No available disk-quota project ids/)
+})
+
+test('reserveProjectId makes nextProjectId skip that id (restart recovery)', () => {
+  const first = nextProjectId()
+  usedProjectIds.delete(first)
+  reserveProjectId(first)
+  assert.notEqual(nextProjectId(), first)
 })

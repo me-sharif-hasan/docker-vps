@@ -12,6 +12,9 @@ const authRoutes = require('./routes/auth-routes')
 const labsRoutes = require('./routes/labs-routes')
 const entitlementRoutes = require('./routes/entitlement-routes')
 const adminRoutes = require('./routes/admin-routes')
+const panelRoutes = require('./routes/panel-routes')
+const adminPlatformRoutes = require('./routes/admin-platform-routes')
+const publicPlatformRoutes = require('./routes/public-platform-routes')
 
 const app = Fastify({
   // Trust X-Forwarded-For / X-Real-IP only when the connecting socket is
@@ -42,6 +45,17 @@ app.register(fastifyStatic, {
   prefix: '/dashboard/'
 })
 app.get('/dashboard', (request, reply) => reply.redirect('/dashboard/'))
+
+// User panel (user-panel/, built with `npm run build` there). Same idea as
+// the admin panel: static files only, data gated by /api/panel/* session
+// tokens (routes/panel-routes.js). decorateReply: false because
+// @fastify/static is registered twice.
+app.register(fastifyStatic, {
+  root: path.join(__dirname, 'user-panel', 'dist'),
+  prefix: '/panel/',
+  decorateReply: false
+})
+app.get('/panel', (request, reply) => reply.redirect('/panel/'))
 
 // Global default - generous, just stops naive flooding. /labs/provision
 // gets a much tighter per-route override since that's the one endpoint
@@ -83,6 +97,9 @@ app.register(authRoutes)
 app.register(labsRoutes)
 app.register(entitlementRoutes)
 app.register(adminRoutes)
+app.register(panelRoutes)
+app.register(adminPlatformRoutes)
+app.register(publicPlatformRoutes)
 
 // Start server
 const start = async () => {
@@ -91,7 +108,15 @@ const start = async () => {
     const host = process.env.BIND_HOST || '0.0.0.0'
     await app.listen({ port, host })
     app.log.info(`ServerKit Labs API running on ${host}:${port}`)
+    // Registered BEFORE background reconciliation: boot-time resumes should
+    // re-apply the owner's extra SSH keys too.
+    const persistedLabs = require('./lib/persisted-lab-lifecycle')
+    require('./lib/platform/key-sync').register(persistedLabs)
     startBackgroundReconciliation()
+    require('./lib/platform/sweeps').start(15 * 60 * 1000, {
+      deleteSaved: (uuid) => persistedLabs.forceDeletePersistedLab(uuid),
+      deleteLab: (uuid) => require('./container-manager').destroyContainer(uuid)
+    })
   } catch (err) {
     app.log.error(err)
     process.exit(1)
