@@ -36,6 +36,9 @@ const app = Fastify({
 
 app.register(cors, { origin: true })
 
+// Bodyless DELETE/POST that still declare JSON must not 400 - see the module.
+require('./lib/empty-json-body').register(app)
+
 // Admin panel (admin-panel/, built with `npm run build` there) - static
 // files only. The data underneath is still fully gated: every /api/admin/*
 // route checks the x-admin-key header itself (lib/admin-auth.js), the SPA

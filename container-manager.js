@@ -14,6 +14,7 @@ const { computeEntitlement } = require('./lib/entitlement')
 const verifiedEntitlements = require('./lib/verified-entitlement-store')
 const { startReverifySweep } = require('./lib/entitlement-reverify')
 const persistedLabs = require('./lib/persisted-lab-lifecycle')
+const { reapOrphans } = require('./lib/orphan-reaper')
 
 // Lifecycle orchestration only - this is the one module that decides policy
 // (ban checks, device-session cap, pro vs free duration, teardown ordering).
@@ -290,6 +291,29 @@ async function forceDestroyContainer(containerId) {
   return { destroyed: true, containerId, containerName: name }
 }
 
+// See lib/orphan-reaper.js: destroys lab containers that outlived their
+// session (restart wiped the in-memory timer) once they are older than any
+// session could legitimately be. Never throws.
+async function reapOrphanedContainers() {
+  try {
+    return await reapOrphans({
+      settings,
+      listContainers: async () => {
+        const { stdout } = await podman(['ps', '-a', '--filter', 'name=^lab-', '--format', 'json'])
+        return JSON.parse(stdout || '[]').map(i => ({
+          name: (i.Names && i.Names[0]) || '',
+          createdAtMs: Number(i.Created) * 1000
+        }))
+      },
+      isTracked: (uuid) => sessions.has(uuid) || persistedLabs.isPersistedUuid(uuid),
+      destroyByUuid: (uuid) => destroyOrphanedByUuid(uuid),
+      log: (m) => console.log(m)
+    })
+  } catch (err) {
+    console.error('Orphan sweep failed:', err.message)
+  }
+}
+
 function isUuidConflict(uuid) {
   return sessions.has(uuid)
 }
@@ -315,6 +339,10 @@ function startBackgroundReconciliation() {
   persistedLabs.resumeAllOnBoot().catch(err => console.error('Boot-resume sweep failed:', err.message))
   persistedLabs.startSweeps(PERSISTED_LAB_SWEEP_INTERVAL_MS)
   startReverifySweep(ENTITLEMENT_REVERIFY_INTERVAL_MS)
+  // First pass after a minute (lets boot-resume and the sessions Map settle),
+  // then every 5 minutes. unref so it never keeps the process alive.
+  setTimeout(reapOrphanedContainers, 60 * 1000).unref()
+  setInterval(reapOrphanedContainers, FIREWALL_RECONCILE_INTERVAL_MS).unref()
 }
 
 module.exports = {
@@ -325,5 +353,6 @@ module.exports = {
   getStats,
   getDetailedStats,
   isUuidConflict,
-  startBackgroundReconciliation
+  startBackgroundReconciliation,
+  reapOrphanedContainers
 }

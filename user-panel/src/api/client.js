@@ -17,9 +17,11 @@ export class ApiError extends Error {
 }
 
 async function request (path, { method = 'GET', body, auth = true } = {}) {
-  const headers = { 'Content-Type': 'application/json' }
+  // Content-Type only when there is a body (see admin-panel/src/api/client.js).
+  const hasBody = body !== undefined
+  const headers = hasBody ? { 'Content-Type': 'application/json' } : {}
   if (auth) headers.Authorization = `Bearer ${getToken()}`
-  const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined })
+  const res = await fetch(path, { method, headers, body: hasBody ? JSON.stringify(body) : undefined })
   const json = await res.json().catch(() => null)
 
   if (res.status === 401 && auth) {

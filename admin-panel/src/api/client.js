@@ -39,10 +39,14 @@ class ApiError extends Error {
 }
 
 async function request(path, { method = 'GET', body, anon = false } = {}) {
+  // Content-Type only when there IS a body: a bodyless DELETE/POST that still
+  // says "application/json" is rejected by the server (400 "Body cannot be
+  // empty"), which silently broke Force destroy and every bodyless action.
+  const hasBody = body !== undefined
   const res = await fetch(path, {
     method,
-    headers: { 'Content-Type': 'application/json', ...(anon ? {} : authHeaders()) },
-    body: body !== undefined ? JSON.stringify(body) : undefined
+    headers: { ...(hasBody ? { 'Content-Type': 'application/json' } : {}), ...(anon ? {} : authHeaders()) },
+    body: hasBody ? JSON.stringify(body) : undefined
   })
 
   const json = await res.json().catch(() => null)
