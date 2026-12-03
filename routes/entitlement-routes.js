@@ -20,6 +20,32 @@ function rebindIfReinstalled (purchaseToken, newDeviceId) {
   persistedLabStore.rebindDevice(existing.deviceId, newDeviceId)
 }
 
+// A one-time purchase carries no server and is used on several devices at
+// once, so it is not moved between them; only the newest few keep it.
+const MAX_PRO_DEVICES = 5
+
+function trimProDevices (purchaseToken) {
+  verifiedEntitlements.all()
+    .filter(r => r.kind === 'lifetime_pro' && r.purchaseToken === purchaseToken)
+    .sort((a, b) => b.lastCheckedAt - a.lastCheckedAt)
+    .slice(MAX_PRO_DEVICES)
+    .forEach(r => verifiedEntitlements.remove(r.deviceId))
+}
+
+// One record per device: a running subscription is never replaced by the
+// one-time purchase, which the app sends again on every launch.
+function remember (deviceId, record) {
+  if (record.kind === 'subscription') {
+    rebindIfReinstalled(record.purchaseToken, deviceId)
+    verifiedEntitlements.set(deviceId, record)
+    return
+  }
+  const current = verifiedEntitlements.get(deviceId)
+  if (current && current.kind === 'subscription' && current.active) return
+  verifiedEntitlements.set(deviceId, record)
+  trimProDevices(record.purchaseToken)
+}
+
 // Under /labs/* - already JWT-guarded by server.js's onRequest hook, which
 // means request.jwtPayload is always set here and already carries a
 // Play-Integrity-verified packageName + debug flag (from
@@ -54,8 +80,7 @@ module.exports = async function entitlementRoutes(app) {
       // Local/dev only - the same debug-whitelisted-IP path that already
       // bypasses real Play Integrity verification upstream. Trusting the
       // claim here, too, is not a new hole - it's the existing one.
-      rebindIfReinstalled(purchaseToken, deviceId)
-      verifiedEntitlements.set(deviceId, {
+      remember(deviceId, {
         kind, productId: kind === 'subscription' ? SUBSCRIPTION_PRODUCT_ID : LIFETIME_PRO_PRODUCT_ID,
         purchaseToken, packageName: request.jwtPayload.packageName,
         verifiedAt: Date.now(), lastCheckedAt: Date.now(),
@@ -85,8 +110,7 @@ module.exports = async function entitlementRoutes(app) {
         return reply.code(403).send({ success: false, error: 'Purchase is not active/valid', detail: result })
       }
 
-      rebindIfReinstalled(purchaseToken, deviceId)
-      verifiedEntitlements.set(deviceId, {
+      remember(deviceId, {
         kind,
         productId: kind === 'subscription' ? SUBSCRIPTION_PRODUCT_ID : LIFETIME_PRO_PRODUCT_ID,
         purchaseToken,
