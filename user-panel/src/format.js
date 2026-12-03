@@ -32,7 +32,7 @@ const LABELS = {
   'forward.add': 'Added a port', 'forward.on': 'Turned a port on', 'forward.off': 'Turned a port off', 'forward.remove': 'Removed a port',
   'udp.request': 'Asked for UDP access', 'rule.add': 'Added an allowed address', 'rule.remove': 'Removed an allowed address',
   'domain.add': 'Added a domain', 'domain.check': 'Checked a domain', 'domain.remove': 'Removed a domain',
-  'key.add': 'Added an SSH key', 'key.remove': 'Removed an SSH key',
+  'key.add': 'Added an SSH key', 'key.rotate': 'Replaced the server access key', 'key.remove': 'Removed an SSH key',
   'ticket.open': 'Opened a support ticket',
   'session.revoke': 'Signed out a device', 'session.revoke_others': 'Signed out other devices',
   'email.link_requested': 'Asked to link an email', 'email.linked': 'Linked an email',

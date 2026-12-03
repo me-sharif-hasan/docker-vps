@@ -426,3 +426,23 @@ test('activity shows only my own events; export has no secrets', async () => {
   assert.match(exp.headers['content-disposition'], /attachment/)
   for (const leak of ['TOPSECRET', 'SAVEDSECRET', 'privateKey', 'c-secret-id', 'OTHERSECRET', 'passwordHash', 'secret"']) assert.ok(!exp.body.includes(leak), leak)
 })
+
+test('rotate-key: needs ROTATE, saved servers only, signed in only; audited; response has no key', async () => {
+  seed(); seedSaved(); const app = await build()
+  const headers = await signIn(app, 'dev-A')
+  const rotated = []
+  const orig = keySync.rotateKey
+  keySync.rotateKey = async (u) => { rotated.push(u); return { rotatedAt: 5 } }
+  try {
+    const url = `/api/panel/servers/${SRV_A}/rotate-key`
+    assert.equal((await app.inject({ method: 'POST', url, headers, payload: { confirm: 'nope' } })).statusCode, 400)
+    assert.equal(rotated.length, 0)
+    const res = await app.inject({ method: 'POST', url, headers, payload: { confirm: 'ROTATE' } })
+    assert.equal(res.statusCode, 200, res.body)
+    assert.deepEqual(rotated, [SRV_A])
+    assert.ok(!/privateKey|BEGIN/.test(res.body))
+    assert.equal((await app.inject({ method: 'POST', url: `/api/panel/servers/${LAB_A}/rotate-key`, headers, payload: { confirm: 'ROTATE' } })).statusCode, 400) // free lab
+    assert.equal((await app.inject({ method: 'POST', url: '/api/panel/servers/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee/rotate-key', headers, payload: { confirm: 'ROTATE' } })).statusCode, 404)
+    assert.equal((await app.inject({ method: 'POST', url, payload: { confirm: 'ROTATE' } })).statusCode, 401)
+  } finally { keySync.rotateKey = orig }
+})

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../../api/client'
 import Card from '../Card'
@@ -9,6 +9,7 @@ export default function OverviewTab ({ s, reload }) {
   const navigate = useNavigate()
   const isLab = s.kind === 'lab'
   const power = useAction()
+  const [rotated, setRotated] = useState(false)
   const sshCommand = `ssh -i <your-key-file> -p ${s.sshPort} ${s.user}@${s.host}`
 
   const act = (action) => power.run(async () => { await api.power(s.uuid, action); await reload() })
@@ -49,6 +50,15 @@ export default function OverviewTab ({ s, reload }) {
           <ConfirmAction word="REINSTALL" label="Reinstall" busyLabel="Reinstalling…"
             description="Reinstall replaces everything on the disk with a fresh, empty system. The current disk is backed up first, and the reinstall is cancelled if that backup fails."
             onConfirm={async (w) => { await api.power(s.uuid, 'reinstall', w); await reload() }} />
+        </Card>
+      )}
+
+      {!isLab && (
+        <Card title="Access key">
+          <ConfirmAction word="ROTATE" label="Replace key" busyLabel="Replacing…" variant="primary"
+            description="Replaces the key the ServerKit app uses to log in. Keys you added yourself keep working. The server must be running. After this, open the ServerKit app (or restart it) to get the new key; until then the app's saved key will not work. Sessions that are already open stay connected."
+            onConfirm={async (w) => { await api.rotateKey(s.uuid, w); setRotated(true) }} />
+          {rotated && <Notice>Key replaced. Open the ServerKit app to get the new key.</Notice>}
         </Card>
       )}
 

@@ -49,6 +49,8 @@ export const api = {
   server: (uuid) => request(s(uuid)),
   power: (uuid, action, confirm) => request(`${s(uuid)}/power`, { method: 'POST', body: { action, confirm } }),
 
+  rotateKey: (uuid, confirm) => request(`${s(uuid)}/rotate-key`, { method: 'POST', body: { confirm } }),
+
   // backups
   backups: (uuid) => request(`${s(uuid)}/backups`),
   backupNow: (uuid) => request(`${s(uuid)}/backups`, { method: 'POST' }),

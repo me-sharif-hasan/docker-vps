@@ -199,6 +199,24 @@ module.exports = async function panelRoutes (app) {
     }
   })
 
+  // ── access key (U4) ──────────────────────────────────────────────────
+  // Replaces the key the ServerKit app uses. The private half is never sent
+  // here; the app receives it on its next refresh. Keys the user added
+  // themselves are untouched.
+  app.post('/api/panel/servers/:uuid/rotate-key', limited(3, {
+    schema: { body: { type: 'object', required: ['confirm'], properties: { confirm: { type: 'string' } } } }
+  }), async (request, reply) => {
+    const server = serverOr404(request, reply); if (!server) return
+    if (!savedOnly(reply, server)) return
+    if (request.body.confirm !== 'ROTATE') return reply.code(400).send({ success: false, error: 'Type ROTATE to confirm' })
+    try {
+      const r = await keySync.rotateKey(server.uuid)
+      note(request, 'key.rotate', server.uuid)
+      notifications.add(request.account.accountId, { type: 'key_rotated', title: 'Server access key replaced', body: 'Open the ServerKit app to get the new key. If you did not do this, sign out other devices and change your two-factor setup.', dedupeKey: `kr-${server.uuid}-${r.rotatedAt}` })
+      return ok({ rotatedAt: r.rotatedAt })
+    } catch (err) { return fail(reply, err, 'The key was not changed. Your current key still works.') }
+  })
+
   // ── backups (U7) ─────────────────────────────────────────────────────
   const backupId = (b) => b.legacy ? 'legacy' : String(b.createdAt)
   const backupView = (b) => ({ id: backupId(b), createdAt: b.createdAt || null, sizeBytes: b.sizeBytes })
