@@ -14,7 +14,7 @@ export default function Help () {
         <p className="text-sm text-gray-700">{status.data?.maintenance ? 'In maintenance: new servers cannot be started right now. Existing servers keep running.' : 'Running normally.'}</p>
       </Card>
 
-      <Card title="Plans and limits">
+      <Card title="Plans and limits" hint={data && !data.capabilities.planLimitsApplied ? 'Existing servers keep the limits shown on their own page until they are recreated.' : undefined}>
         {loading && <p className="text-gray-700 text-sm">Loading…</p>}
         {(data?.plans || []).map((p) => (
           <div key={p.planId} className="mb-4 last:mb-0">
@@ -27,9 +27,6 @@ export default function Help () {
             <Row label="Monthly traffic">{p.bandwidthGb ? `${p.bandwidthGb} GB` : 'No limit set yet'}</Row>
           </div>
         ))}
-        {data && !data.capabilities.planLimitsApplied && (
-          <p className="text-gray-600 text-xs mt-3">Existing servers keep the limits shown on their own page until they are recreated.</p>
-        )}
       </Card>
 
       <Card title="What to expect">

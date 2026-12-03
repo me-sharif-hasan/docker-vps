@@ -1,21 +1,48 @@
 import { useState } from 'react'
+import { MdInfoOutline } from 'react-icons/md'
 import Card from './card/Card'
+import { btnIcon } from './btnIcon'
 
 export const inputCls = 'w-full rounded-xl border border-gray-200 bg-white/0 p-2.5 text-sm text-navy-700 outline-none focus:border-brand-500 dark:border-white/10 dark:text-white'
 
-export function Btn({ children, kind = 'primary', className = '', ...rest }) {
+// Icon + short text. The icon is picked from the label (see btnIcon.js);
+// pass icon={SomeIcon} to override or icon={false} for text only.
+export function Btn({ children, kind = 'primary', className = '', icon, ...rest }) {
   const k = { primary: 'bg-brand-500 text-white hover:bg-brand-600', ghost: 'bg-lightPrimary text-navy-700 dark:bg-white/10 dark:text-white', danger: 'bg-red-50 text-red-600 hover:bg-red-100' }[kind]
-  return <button {...rest} className={`rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-50 ${k} ${className}`}>{children}</button>
+  const Icon = icon === false ? null : (icon || btnIcon(children))
+  return (
+    <button {...rest} className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-50 ${k} ${className}`}>
+      {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}{children}
+    </button>
+  )
 }
 
-export function Panel({ title, hint, actions, children, extra = '' }) {
+// (i) button that shows a tooltip on hover or keyboard focus. Use it for
+// explanations instead of a paragraph under the heading.
+export function Info({ children, className = '' }) {
+  return (
+    <span className={`group relative inline-flex align-middle ${className}`}>
+      <button type="button" aria-label="More info" className="rounded-full text-gray-400 outline-none hover:text-brand-500 focus-visible:text-brand-500">
+        <MdInfoOutline className="h-4 w-4" aria-hidden="true" />
+      </button>
+      <span role="tooltip" className="pointer-events-none absolute left-0 top-full z-20 mt-1 w-64 max-w-[80vw] rounded-lg bg-gray-900 p-2 text-xs font-normal normal-case text-white opacity-0 shadow-lg transition group-hover:opacity-100 group-focus-within:opacity-100">
+        {children}
+      </span>
+    </span>
+  )
+}
+
+// hint = explanation, shown as an (i) tooltip next to the title.
+// note = a live fact the operator must see (status, counts); stays visible.
+export function Panel({ title, hint, note, actions, children, extra = '' }) {
   return (
     <Card extra={`p-5 ${extra}`}>
-      <div className="mb-3 flex items-center gap-3">
+      <div className="mb-3 flex items-center gap-2">
         <h4 className="text-lg font-bold text-navy-700 dark:text-white">{title}</h4>
+        {hint && <Info>{hint}</Info>}
         <div className="ml-auto flex gap-2">{actions}</div>
       </div>
-      {hint && <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">{hint}</p>}
+      {note && <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">{note}</p>}
       {children}
     </Card>
   )

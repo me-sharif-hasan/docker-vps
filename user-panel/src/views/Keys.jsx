@@ -29,10 +29,7 @@ export default function Keys ({ servers }) {
     <div className="space-y-4">
       {error && <Notice kind="error">{error}</Notice>}
       {note && <Notice>{note}</Notice>}
-      <Card title="SSH keys">
-        <p className="text-gray-700 text-sm mb-3">
-          Add the public half of your own SSH key to log in without the key from the app. We never ask for a private key. Keys apply to saved App Servers, not free labs.
-        </p>
+      <Card title="SSH keys" hint="Add the public half of your own SSH key to log in without the key from the app. We never ask for a private key. Keys apply to saved App Servers, not free labs.">
         {data?.length === 0 && <p className="text-gray-700 text-sm mb-3">No keys yet.</p>}
         <ul className="divide-y divide-gray-100 mb-4">
           {(data || []).map((k) => (

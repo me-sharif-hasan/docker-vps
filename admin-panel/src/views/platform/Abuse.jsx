@@ -14,7 +14,7 @@ export default function Abuse() {
   return (
     <div className="space-y-5">
       <Err>{abuse.error || udp.error || act.error}</Err>
-      <Panel title="UDP requests" hint={`UDP is ${udp.data?.open ? 'OPEN for requests' : 'CLOSED: users cannot ask yet'} (Operations). Approve only a clear, legitimate use case.`}>
+      <Panel title="UDP requests" note={`UDP ${udp.data?.open ? 'open for requests' : 'closed: users cannot ask yet'}`} hint="Switch lives in Operations. Approve only a clear, legitimate use case.">
         <input className={`${inputCls} mb-3`} placeholder="optional note shown with your decision" value={note} onChange={(e) => setNote(e.target.value)} />
         <Rows head={['Server', 'Status', 'Use case', 'Requested', '']} empty="No UDP requests."
           rows={(udp.data?.requests || []).map((r) => [String(r.uuid).slice(0, 8), r.status, r.useCase, when(r.requestedAt),

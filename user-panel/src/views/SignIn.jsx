@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, setToken } from '../api/client'
 import Card from '../components/Card'
-import { Button, Notice, inputClass } from '../components/ui'
+import { Button, Info, Notice, inputClass } from '../components/ui'
 
 export default function SignIn ({ onSignedIn }) {
   const [code, setCode] = useState('')
@@ -42,7 +42,7 @@ export default function SignIn ({ onSignedIn }) {
         {!challenge ? (
           <>
             <p className="text-gray-700 mt-2 mb-5">
-              Open the ServerKit app, go to your server and choose <b>Open web panel</b>. Type the code it shows here.
+              Open the ServerKit app, go to your server and choose <b>Open web panel</b>. Type the code it shows here. <Info>Codes work once and expire after 5 minutes.</Info>
             </p>
             <form onSubmit={submit}>
               <input value={code} onChange={(e) => setCode(e.target.value)} placeholder="XXXX-XXXX" autoFocus autoComplete="off" spellCheck={false}
@@ -50,7 +50,6 @@ export default function SignIn ({ onSignedIn }) {
               {error && <p className="text-red-600 text-sm mt-2" role="alert">{error}</p>}
               <Button disabled={busy || code.trim().length < 8} className="mt-4 w-full py-3">{busy ? 'Checking…' : 'Sign in'}</Button>
             </form>
-            <p className="text-gray-600 text-xs mt-4">Codes work once and expire after 5 minutes.</p>
           </>
         ) : (
           <>

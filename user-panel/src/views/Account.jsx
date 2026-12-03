@@ -9,8 +9,7 @@ function EmailCard ({ account, caps, reload }) {
   const [email, setEmail] = useState(''); const [code, setCode] = useState(''); const [sent, setSent] = useState(false)
   const start = useAction(); const confirm = useAction()
   return (
-    <Card title="Email">
-      <p className="text-gray-700 text-sm mb-3">Optional. Linking an email lets you recover your account later. Your server and purchases already work without it.</p>
+    <Card title="Email" hint="Optional. Linking an email lets you recover your account later. Your server and purchases already work without it.">
       {account.email && <Row label="Linked email">{account.email}{account.emailVerified ? '' : ' (not confirmed)'}</Row>}
       {!caps.emailCodes ? <Notice kind="warn">Email confirmation is not available yet.</Notice> : (
         <>
@@ -36,8 +35,7 @@ function TotpCard ({ account, reload }) {
   const [setup, setSetup] = useState(null); const [code, setCode] = useState('')
   const act = useAction()
   return (
-    <Card title="Two-factor sign-in">
-      <p className="text-gray-700 text-sm mb-3">Adds a 6-digit code from an authenticator app to every sign-in.</p>
+    <Card title="Two-factor sign-in" hint="Adds a 6-digit code from an authenticator app to every sign-in.">
       {account.totpEnabled ? (
         <form onSubmit={(e) => { e.preventDefault(); act.run(async () => { await api.totpDisable(code); setCode(''); await reload() }) }} className="flex gap-2 items-end">
           <label className="flex-1 text-sm text-gray-700"><span className="block mb-1">Enter a current code to turn it off</span><input className={inputClass} inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} /></label>
@@ -88,8 +86,7 @@ function DataCard () {
     const a = document.createElement('a'); a.href = url; a.download = 'serverkit-labs-export.json'; a.click(); URL.revokeObjectURL(url)
   })
   return (
-    <Card title="Your data">
-      <p className="text-gray-700 text-sm mb-3">Download everything we hold about your account (no passwords or keys).</p>
+    <Card title="Your data" hint="Download everything we hold about your account (no passwords or keys).">
       {act.error && <Notice kind="error">{act.error}</Notice>}
       <Button variant="ghost" disabled={act.busy} onClick={download}>Download my data</Button>
     </Card>

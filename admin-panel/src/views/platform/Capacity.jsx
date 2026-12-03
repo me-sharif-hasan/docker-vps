@@ -8,7 +8,7 @@ export default function Capacity() {
   const warn = d.memoryOversell > 1.5
   return (
     <div className="space-y-5">
-      <Panel title="Capacity" hint={d.note}>
+      <Panel title="Capacity" note={d.note}>
         <Err>{error}</Err>
         <Rows head={['Measure', 'Value']} rows={[
           ['Host memory', `${d.hostMemoryMb} MB`],

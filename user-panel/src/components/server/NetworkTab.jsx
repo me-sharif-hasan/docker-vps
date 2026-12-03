@@ -18,11 +18,7 @@ export default function NetworkTab ({ s, reload }) {
         </Notice>
       )}
 
-      <Card title="Forwarded ports">
-        <p className="text-gray-700 text-sm mb-3">
-          Websites use your domain over HTTPS and need no port here. Other TCP services (a game server, a database) get a port we assign. You choose which port inside your server it leads to.
-          Your plan allows {s.plan.maxPorts} ports.
-        </p>
+      <Card title="Forwarded ports" hint={`Websites use your domain over HTTPS and need no port here. Other TCP services (a game server, a database) get a port we assign. You choose which port inside your server it leads to. Port 22 is for SSH and is handled for you. Mail ports are blocked. Your plan allows ${s.plan.maxPorts} ports.`}>
         {toggle.error && <Notice kind="error">{toggle.error}</Notice>}
         {s.forwards.length === 0 && <p className="text-gray-700 text-sm mb-3">No ports yet.</p>}
         <ul className="divide-y divide-gray-100 mb-4">
@@ -46,7 +42,6 @@ export default function NetworkTab ({ s, reload }) {
           <Button disabled={add.busy || !port}>Add TCP port</Button>
         </form>
         {add.error && <p className="text-red-600 text-sm mt-2" role="alert">{add.error}</p>}
-        <p className="text-gray-600 text-xs mt-2">Port 22 is for SSH and is handled for you. Mail ports are blocked.</p>
       </Card>
 
       <Card title="UDP">
@@ -68,9 +63,8 @@ export default function NetworkTab ({ s, reload }) {
         )}
       </Card>
 
-      <Card title="Allowed addresses">
+      <Card title="Allowed addresses" hint="Only these addresses may reach your forwarded ports. Leave the list empty to allow everyone.">
         {!caps.ipRules && <Notice kind="warn">Address rules are saved as drafts for now. Nothing is blocked until they are switched on.</Notice>}
-        <p className="text-gray-700 text-sm mb-3">Only these addresses may reach your forwarded ports. Leave the list empty to allow everyone.</p>
         {s.accessRules.length === 0 && <p className="text-gray-700 text-sm mb-3">No rules.</p>}
         <ul className="divide-y divide-gray-100 mb-4">
           {s.accessRules.map((r) => (

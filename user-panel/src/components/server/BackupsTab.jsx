@@ -21,13 +21,10 @@ export default function BackupsTab ({ s }) {
     <>
       {error && <Notice kind="error">{error}</Notice>}
       {done && <Notice>{done}</Notice>}
-      <Card title="Backups" actions={<Button disabled={make.busy || s.status !== 'running'} onClick={() => make.run(async () => { await api.backupNow(s.uuid); setDone('Backup saved.'); await reload() })}>{make.busy ? 'Backing up…' : 'Back up now'}</Button>}>
+      <Card title="Backups" hint={`Automatic backups run about once a day while the server is running. We keep your newest ${data?.retention ?? 3}. A backup copies the disk while the server runs: if an app is writing a database at that moment, stop it first for a clean copy.`} actions={<Button disabled={make.busy || s.status !== 'running'} onClick={() => make.run(async () => { await api.backupNow(s.uuid); setDone('Backup saved.'); await reload() })}>{make.busy ? 'Backing up…' : 'Back up now'}</Button>}>
         {make.error && <Notice kind="error">{make.error}</Notice>}
         {dl.error && <Notice kind="error">{dl.error}</Notice>}
-        <p className="text-gray-700 text-sm mb-3">
-          Automatic backups run about once a day while the server is running. We keep your newest {data?.retention ?? 3}. Last backup: {data?.lastBackupAt ? fmtDate(data.lastBackupAt) : 'none yet'}.
-        </p>
-        <p className="text-gray-600 text-xs mb-3">A backup copies the disk while the server runs. If an app is writing a database at that moment, stop it first for a clean copy.</p>
+        <p className="text-gray-700 text-sm mb-3">Last backup: {data?.lastBackupAt ? fmtDate(data.lastBackupAt) : 'none yet'}</p>
         {data?.backups?.length === 0 && <p className="text-gray-700 text-sm">No backups yet.</p>}
         <ul className="divide-y divide-gray-100">
           {(data?.backups || []).map((b) => (

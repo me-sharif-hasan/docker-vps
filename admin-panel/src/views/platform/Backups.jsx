@@ -11,7 +11,7 @@ export default function Backups() {
   if (!data) return <Panel title="Backups">{error ? <Err>{error}</Err> : 'Loading...'}</Panel>
   return (
     <div className="space-y-5">
-      <Panel title="Backups" hint={`Every ${data.intervalHours} h, ${data.retention} kept. ${data.failures24h} failure(s) in the last 24 h. Verification ${data.verifyEnabled ? 'on' : 'off'}: it proves the archive is readable, not that a server boots from it.`}>
+      <Panel title="Backups" note={`Every ${data.intervalHours} h · ${data.retention} kept · ${data.failures24h} failed (24 h) · verify ${data.verifyEnabled ? 'on' : 'off'}`} hint="Verification proves the archive is readable, not that a server boots from it.">
         <Err>{error || act.error}</Err>
         <Rows head={['Server', 'State', 'Status', 'Last backup', 'Size', 'Verify', 'Error', '']} empty="No saved servers."
           rows={data.rows.map((r) => [r.uuid.slice(0, 8), r.state, <b key="s" className={color[r.status]}>{r.status}</b>, when(r.lastBackupAt), formatBytes(r.lastBackupSizeBytes),

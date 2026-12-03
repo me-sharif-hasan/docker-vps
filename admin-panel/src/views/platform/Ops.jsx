@@ -30,7 +30,7 @@ export default function Ops() {
     <div className="space-y-5">
       <Err>{error || act.error}</Err><Ok>{msg}</Ok>
       <Panel title="Health" actions={<Btn kind="ghost" onClick={() => act.run(async () => { const r = await api.testAlert(); setMsg(r.sent ? 'Test alert sent' : `Not sent: ${r.reason || 'no alert webhook configured'}`) })}>Send test alert</Btn>}
-        hint={`Alerts webhook ${data.alertsConfigured ? 'configured' : 'NOT configured'} · mail webhook ${data.mailConfigured ? 'configured' : 'NOT configured'}`}>
+        note={`Alerts webhook ${data.alertsConfigured ? 'configured' : 'NOT configured'} · mail webhook ${data.mailConfigured ? 'configured' : 'NOT configured'}`}>
         <Rows head={['Severity', 'Problem', 'Detail']} empty="No problems detected." rows={(data.health.problems || []).map((p) => [<b key="s" className={p.level === 'critical' ? 'text-red-500' : 'text-amber-600'}>{p.level}</b>, p.code, p.message])} />
       </Panel>
       <Panel title="Switches" hint="Each applies immediately and is audited.">
