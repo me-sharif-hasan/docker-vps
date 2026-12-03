@@ -15,6 +15,8 @@ const adminRoutes = require('./routes/admin-routes')
 const panelRoutes = require('./routes/panel-routes')
 const adminPlatformRoutes = require('./routes/admin-platform-routes')
 const publicPlatformRoutes = require('./routes/public-platform-routes')
+const appServerRoutes = require('./routes/app-server-routes')
+const panelCredentialRoutes = require('./routes/panel-credential-routes')
 
 const app = Fastify({
   // Trust X-Forwarded-For / X-Real-IP only when the connecting socket is
@@ -103,6 +105,8 @@ app.register(adminRoutes)
 app.register(panelRoutes)
 app.register(adminPlatformRoutes)
 app.register(publicPlatformRoutes)
+app.register(appServerRoutes)
+app.register(panelCredentialRoutes)
 
 // Start server
 const start = async () => {

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, setToken } from '../api/client'
 import Card from '../components/Card'
+import GoogleButton from '../components/GoogleButton'
+import PasswordForm from '../components/PasswordForm'
 import { Button, Info, Notice, inputClass } from '../components/ui'
 
 export default function SignIn ({ onSignedIn }) {
@@ -11,21 +13,30 @@ export default function SignIn ({ onSignedIn }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState(null)
+  const [googleClientId, setGoogleClientId] = useState(null)
+  const [method, setMethod] = useState('account')
 
   useEffect(() => { api.publicStatus().then(setStatus).catch(() => {}) }, [])
+  useEffect(() => { api.signInOptions().then((o) => setGoogleClientId(o.googleClientId)).catch(() => {}) }, [])
 
   const finish = (data) => { setToken(data.token); onSignedIn() }
+
+  const proceed = (data) => {
+    if (data.needsTotp) setChallenge(data.challenge)
+    else finish(data)
+  }
+
+  const attempt = async (signIn) => {
+    setBusy(true); setError('')
+    try { proceed(await signIn()) } catch (err) { setError(err.message) } finally { setBusy(false) }
+  }
 
   const submit = async (e) => {
     e.preventDefault()
     setBusy(true); setError('')
     try {
       if (challenge) finish(await api.signInTotp(challenge, totp))
-      else {
-        const data = await api.signIn(code)
-        if (data.needsTotp) setChallenge(data.challenge)
-        else finish(data)
-      }
+      else proceed(await api.signIn(code))
     } catch (err) {
       setError(err.message)
       if (challenge && /start again/i.test(err.message)) { setChallenge(''); setTotp('') }
@@ -39,7 +50,19 @@ export default function SignIn ({ onSignedIn }) {
         {status?.maintenance && <Notice kind="warn">The service is in maintenance. New servers cannot be started right now.</Notice>}
         {(status?.announcements || []).map((a, i) => <Notice key={i} kind="info"><b>{a.title}.</b> {a.body}</Notice>)}
 
-        {!challenge ? (
+        {!challenge && method === 'account' ? (
+          <div className="mt-4">
+            {googleClientId && (
+              <>
+                <GoogleButton clientId={googleClientId} onToken={(t) => attempt(() => api.signInGoogle(t))} />
+                <p className="text-center text-gray-600 text-xs my-4">or</p>
+              </>
+            )}
+            <PasswordForm busy={busy} onSubmit={(email, password) => attempt(() => api.signInPassword(email, password))} />
+            {error && <p className="text-red-600 text-sm mt-2" role="alert">{error}</p>}
+            <button type="button" className="underline text-sm text-gray-700 mt-4" onClick={() => { setMethod('code'); setError('') }}>Use a pairing code</button>
+          </div>
+        ) : !challenge ? (
           <>
             <p className="text-gray-700 mt-2 mb-5">
               Open the ServerKit app, go to your server and choose <b>Open web panel</b>. Type the code it shows here. <Info>Codes work once and expire after 5 minutes.</Info>
@@ -50,6 +73,7 @@ export default function SignIn ({ onSignedIn }) {
               {error && <p className="text-red-600 text-sm mt-2" role="alert">{error}</p>}
               <Button disabled={busy || code.trim().length < 8} className="mt-4 w-full py-3">{busy ? 'Checking…' : 'Sign in'}</Button>
             </form>
+            <button type="button" className="underline text-sm text-gray-700 mt-4" onClick={() => { setMethod('account'); setError('') }}>Sign in with Google or email</button>
           </>
         ) : (
           <>

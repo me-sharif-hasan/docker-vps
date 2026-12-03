@@ -35,7 +35,8 @@ module.exports = async function labsRoutes(app) {
         required: ['uuid'],
         properties: {
           uuid: { type: 'string' },
-          deviceId: { type: 'string', maxLength: 128 }
+          deviceId: { type: 'string', maxLength: 128 },
+          temporary: { type: 'boolean' }
         }
       },
       response: {
@@ -68,7 +69,7 @@ module.exports = async function labsRoutes(app) {
       }
     }
   }, async (request, reply) => {
-    const { uuid, deviceId } = request.body
+    const { uuid, deviceId, temporary } = request.body
 
     if (!isValidUuid(uuid)) {
       return reply.code(400).send({
@@ -85,7 +86,7 @@ module.exports = async function labsRoutes(app) {
     }
 
     try {
-      const result = await provisionContainer(uuid, deviceId, request.ip)
+      const result = await provisionContainer(uuid, deviceId, request.ip, { temporary: temporary === true })
       const host = process.env.HOST_IP || '127.0.0.1'
 
       const message = result.timeRemainingSeconds == null

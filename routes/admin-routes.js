@@ -248,6 +248,9 @@ module.exports = async function adminRoutes(app) {
       if (typeof persistedLabsEnabled !== 'boolean') {
         return reply.code(400).send({ success: false, error: 'persistedLabsEnabled must be a boolean' })
       }
+      if (persistedLabsEnabled && !require('../lib/snapshot-store').isConfigured()) {
+        return reply.code(400).send({ success: false, error: 'Set up backup storage (R2) before turning saved servers on' })
+      }
       settings.persistedLabsEnabled = persistedLabsEnabled
     }
 

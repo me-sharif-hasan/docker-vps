@@ -21,7 +21,7 @@ const { reapOrphans } = require('./lib/orphan-reaper')
 // It composes podman-client/firewall-ports/disk-quota/session-store/
 // container-stats rather than talking to podman or the host directly.
 
-async function provisionContainer(uuid, deviceId, ip) {
+async function provisionContainer(uuid, deviceId, ip, { temporary = false } = {}) {
   if (deviceId && settings.bannedDeviceIds.includes(deviceId)) {
     throw new Error('This device is banned')
   }
@@ -35,7 +35,9 @@ async function provisionContainer(uuid, deviceId, ip) {
   // else (free tier, or lapsed grandfathered) gets the original ephemeral
   // flow below. See lib/entitlement.js for the tier/phase rules.
   const entitlement = computeEntitlement({ deviceId, settings, verifiedEntitlement: deviceId ? verifiedEntitlements.get(deviceId) : null })
-  if (entitlement.persisted) {
+  // `temporary` is how a saved-server owner asks for a throwaway lab as well:
+  // without it their entitlement always hands back the saved server.
+  if (entitlement.persisted && !temporary) {
     return persistedLabs.provisionPersistedLab(deviceId, uuid, ip)
   }
 
@@ -100,7 +102,8 @@ async function provisionContainer(uuid, deviceId, ip) {
   // pro duration (see lib/entitlement.js) - isPro here is just for the
   // activity log/dashboard pill, not a duration decision.
   const isPro = entitlement.tier !== 'free'
-  const durationMs = entitlement.durationMinutes * 60 * 1000
+  const minutes = temporary ? settings.freeSessionMinutes : entitlement.durationMinutes
+  const durationMs = minutes * 60 * 1000
 
   const expiresAt = Date.now() + durationMs
   const session = {

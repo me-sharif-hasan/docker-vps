@@ -27,7 +27,7 @@ export default function Servers ({ me }) {
         <Link key={s.uuid} to={`/servers/${s.uuid}`} className="block">
           <Card className="hover:shadow-md transition-shadow">
             <div className="flex items-center gap-3 flex-wrap">
-              <span className="font-bold text-navy-700">{s.kind === 'server' ? 'App Server' : 'Free lab'}</span>
+              <span className="font-bold text-navy-700">{s.kind === 'server' ? (s.name || 'App Server') : 'Free lab'}</span>
               <Badge status={s.status} />
               <span className="ml-auto text-sm text-gray-700">
                 {s.timeRemainingSeconds == null ? 'No time limit' : `${fmtRemaining(s.timeRemainingSeconds)} left`}

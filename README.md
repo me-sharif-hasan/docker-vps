@@ -96,6 +96,8 @@ are **not** covered end to end (see [Known limits](#known-limits)).
 | `ADMIN_KEY` | Legacy shared admin key (acts as `owner`). Platform admin routes **fail closed** if unset |
 | `DISABLE_ADMIN_KEY=1` | Turn the shared key off once named admins exist |
 | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY`, `R2_SECRET_KEY`, `R2_BUCKET` | Cloudflare R2 for snapshots/backups |
+| `GOOGLE_WEB_CLIENT_ID` | OAuth web client id(s), comma separated, accepted for Google sign-in. Unset = Google sign-in off. The panel origin must be an authorized JavaScript origin for that client |
+| `LABS_TMP_DIR` | Scratch space for backup and restore (default `data/tmp`); needs room for a whole server snapshot |
 | `LABS_DATA_KEY` | 32-byte key (64 hex / base64) that encrypts SSH private keys at rest. **Unset = plaintext (old behaviour). If you lose it, sealed values are unrecoverable — keep a copy off the server** |
 | `LABS_DATA_DIR` | Platform data dir (default `data/`, git-ignored, survives deploys) |
 | `LABS_STORE_DIR` | Legacy single-file stores dir (default repo root) |
@@ -113,12 +115,15 @@ Email and alerts do nothing until their webhooks are configured.
 
 | Method | Path | Notes |
 |--------|------|-------|
-| POST | `/labs/provision` | Create a lab. Body `{ "uuid": "<uuid v4>" }`. `409` uuid in use, `503` at capacity / maintenance / sales paused |
+| POST | `/labs/provision` | Create a lab. Body `{ "uuid": "<uuid v4>" }`; add `"temporary": true` for a subscriber who wants a throwaway VM instead of the saved server. `409` uuid in use, `503` at capacity / maintenance / sales paused |
 | GET | `/labs/:uuid` | SSH details for a session |
 | DELETE | `/labs/:uuid` | End a session |
 | GET | `/labs/stats` | Capacity |
 | POST | `/labs/entitlement/verify-purchase` | Verify a Play purchase token (real Play Developer API) |
 | POST | `/labs/panel/pairing-code` | App asks for a one-time code to sign in to the web panel |
+| GET | `/labs/app-server?deviceId=` | Subscription state and the device's saved server |
+| POST | `/labs/app-server/name` | Rename the saved server (`deviceId`, `uuid`, `name`). One DNS label, unique; a name is generated on first read. `409` taken, `400` invalid |
+| POST | `/labs/panel/account`, `/google`, `/password` | Web account for a saved server: read, link Google, set password. Needs the device id and that server's uuid |
 | GET | `/health`, `/api/labs/config` | Public |
 
 UUIDs are client-provided v4. Ownership is only enforced on GET/DELETE when
@@ -127,9 +132,11 @@ the old behaviour stays (valid token + uuid).
 
 ### User panel — `/api/panel/*` (session token, per-route rate limits)
 
-- **Sign-in:** no passwords. App generates a pairing code → user types it in
-  the panel → session token (or a TOTP challenge first if the account has
-  2FA). `signin`, `signin/totp`, `me`, `signout`.
+- **Sign-in:** Google, or email and password (set from the app after linking
+  Google; setting it again is the reset), or a pairing code from the app. Each
+  gives a session token, or a TOTP challenge first if the account has 2FA.
+  `signin`, `signin/options`, `signin/google`, `signin/password`,
+  `signin/totp`, `me`, `signout`.
 - **Servers:** detail, power (start/stop), backups (list / create / restore /
   download), port forwards, UDP request, IP allow-rules, custom domains
   (add / check / remove).
@@ -196,7 +203,7 @@ default to "no change from today":
 
 | Setting | Default | Effect |
 |---------|---------|--------|
-| `persistedLabsEnabled` | off | Kill switch for saved servers; turn on only after the app update that understands their response shape ships |
+| `persistedLabsEnabled` | off | Kill switch for saved servers (and the App Server offer in the app). Needs R2 configured |
 | `requireDeviceHeader` | off | Enforce ownership on `GET/DELETE /labs/:uuid` |
 | `maintenanceMode` | off | Blocks **new** servers only |
 | `salesPaused` | off | Blocks **new paid** servers only |

@@ -40,6 +40,9 @@ export const api = {
   // sign-in
   signIn: (code) => request('/api/panel/signin', { method: 'POST', body: { code }, auth: false }),
   signInTotp: (challenge, code) => request('/api/panel/signin/totp', { method: 'POST', body: { challenge, code }, auth: false }),
+  signInOptions: () => request('/api/panel/signin/options', { auth: false }),
+  signInGoogle: (idToken) => request('/api/panel/signin/google', { method: 'POST', body: { idToken }, auth: false }),
+  signInPassword: (email, password) => request('/api/panel/signin/password', { method: 'POST', body: { email, password }, auth: false }),
   signOut: () => request('/api/panel/signout', { method: 'POST' }),
   publicStatus: () => request('/api/public/status', { auth: false }),
   reportAbuse: (body) => request('/api/public/abuse-report', { method: 'POST', body, auth: false }),

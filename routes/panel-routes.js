@@ -19,6 +19,7 @@ const audit = require('../lib/platform/audit')
 const outbound = require('../lib/platform/outbound')
 const keySync = require('../lib/platform/key-sync')
 const svc = require('../lib/platform/service')
+const { startSession } = require('../lib/platform/panel-session')
 
 // User panel API (user-panel/ SPA, served at /panel/).
 //
@@ -67,12 +68,6 @@ module.exports = async function panelRoutes (app) {
     const { code, expiresAt } = panelAuth.createPairingCode(deviceId)
     return ok({ code, expiresAt })
   })
-
-  function startSession (request, account, deviceId) {
-    const session = accounts.createSession(account.accountId, deviceId, { ip: request.ip, userAgent: request.headers['user-agent'] })
-    audit.record({ actor: { type: 'user', id: account.accountId }, accountId: account.accountId, action: 'signin', meta: { sid: session.sessionId } })
-    return { token: panelAuth.signPanelToken({ deviceId, accountId: account.accountId, sid: session.sessionId }), expiresIn: 12 * 3600 }
-  }
 
   app.post('/api/panel/signin', {
     // 8 characters from a 31-letter alphabet, 5 minute life, single use:
