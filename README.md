@@ -1,188 +1,256 @@
-# ServerKit Labs — Backend API
+# ServerKit Labs — Backend
 
-Lightweight Fastify backend that provisions ephemeral Linux containers for users.
-Each container is a real Debian Linux environment accessible via SSH, auto-destroyed after 30 minutes.
+Fastify backend behind the ServerKit app. It provisions Linux "labs" (real
+systemd-based containers reachable over SSH) and, on top of that, a
+**platform layer**: user accounts, a web **user panel**, a web **admin
+panel**, backups, billing records, support tickets and abuse handling.
+
+Two kinds of server exist:
+
+- **Ephemeral lab** — free/pro tier, auto-destroyed after a session timeout
+  (default 30 min free, 120 min pro; see `settings.js`).
+- **Persisted ("saved") server** — kept across restarts, snapshotted to
+  Cloudflare R2, tied to a verified Google Play purchase. Behind the
+  `persistedLabsEnabled` switch (default **off**).
+
+> Every new platform feature ships **off / draft by default**, so deploying
+> this code changes nothing for users on the currently shipped app until an
+> admin flips the matching switch. See [Settings & switches](#settings--switches).
 
 ---
 
 ## Architecture
 
 ```
-Client App
-    │
-    ▼
-Fastify API (port 3000)
-    │
-    ▼
-Docker Engine (unix socket)
-    │
-    ▼
-Lab Containers (Debian, SSH on random port 32000–33000)
+ServerKit app ──► Fastify API (:3000) ──► Podman (rootless, user `labrunner`)
+                      │                        └─ lab containers (Debian + systemd + sshd,
+                      │                           SSH on a random port 32000–33000)
+                      ├─ /dashboard/  → admin-panel/dist  (React + Vite + Tailwind)
+                      ├─ /panel/      → user-panel/dist   (React + Vite + Tailwind)
+                      └─ Cloudflare R2 (server backups / snapshots)
 ```
+
+Layout:
+
+| Path | What it is |
+|------|------------|
+| `server.js` | Boots Fastify, static panels, rate limit, registers routes, starts sweeps |
+| `container-manager.js` | Provision / destroy / reconcile lab containers |
+| `routes/` | HTTP routes (labs, auth, entitlement, admin, panel, platform) |
+| `lib/` | Stores, podman client, disk quota, snapshots, auth, TOTP, crypto |
+| `lib/platform/` | Platform records: accounts, plans, billing, forwards, domains, tickets, audit, sweeps… |
+| `admin-panel/` | Operator web UI (served at `/dashboard/`) |
+| `user-panel/` | Customer web UI (served at `/panel/`) |
+| `docker/` | Lab image (`Dockerfile`, `entrypoint.sh`) |
+| `test/` | `node:test` suites |
 
 ---
 
 ## Requirements
 
 - Node.js 18+
-- Docker Engine installed and running
-- The process must have access to `/var/run/docker.sock`
-- `ssh-keygen` available on the host (standard on Linux/Mac)
-
----
+- **Podman** (not Docker) with a dedicated `labrunner` user — labs run full
+  systemd as PID 1, which needs Podman's per-container cgroup delegation
+  (see the comment at the top of `lib/podman-client.js`)
+- lxcfs (so `free`/`nproc` inside a lab show the lab's limits)
+- An XFS-formatted loop image mounted at `/mnt/lab-storage` for the per-lab
+  disk quota (`lib/disk-quota.js`)
+- `ssh-keygen` on the host
+- Optional: Cloudflare R2 bucket (persisted labs/backups), Google Play
+  service account (purchase verification)
 
 ## Setup
 
 ```bash
-# 1. Install dependencies
 npm install
-
-# 2. Configure environment
-cp .env.example .env
-# Edit .env — set HOST_IP to your VPS public IP
-
-# 3. Build the lab Docker image (first run only — auto-builds on first provision too)
-docker build -t serverkit-lab ./docker
-
-# 4. Start the API
-npm start
-
-# Development with auto-reload
-npm run dev
+cp .env.example .env          # then edit; see Environment
+docker build -t serverkit-lab ./docker   # image tag is `serverkit-lab` (built with the runner's podman in production)
+(cd admin-panel && npm install && npm run build)
+(cd user-panel  && npm install && npm run build)
+npm start                      # or: npm run dev
 ```
 
----
+`server.js` refuses to boot if `admin-panel/dist` is missing — build the
+panels first.
 
-## API Reference
+## Tests
 
-### POST /labs/provision
-Create a new lab container.
-
-**Request body:**
-```json
-{ "uuid": "550e8400-e29b-41d4-a716-446655440000" }
+```bash
+npm test      # node --import ./test/setup.mjs --test
 ```
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "uuid": "550e8400-e29b-41d4-a716-446655440000",
-    "host": "1.2.3.4",
-    "sshPort": 32145,
-    "user": "labuser",
-    "privateKey": "-----BEGIN RSA PRIVATE KEY-----\n...",
-    "expiresAt": 1717500000000,
-    "timeRemainingSeconds": 1800,
-    "connectCommand": "ssh -i <key-file> -p 32145 labuser@1.2.3.4",
-    "message": "Session will auto-terminate in 30 minutes"
-  }
-}
-```
-
-**Error responses:**
-- `400` — Invalid UUID format
-- `409` — UUID already in use
-- `503` — Maximum concurrent sessions reached (20)
-- `500` — Internal error
+`test/setup.mjs` points `LABS_STORE_DIR` / `LABS_DATA_DIR` at temp dirs so
+tests never touch the real data files. Last run: 266 passing, 0 failing.
+These are unit/route tests; the panels, real containers, R2, Play and email
+are **not** covered end to end (see [Known limits](#known-limits)).
 
 ---
 
-### GET /labs/:uuid
-Get SSH connection details for an existing session.
+## Environment
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "uuid": "550e8400-...",
-    "host": "1.2.3.4",
-    "port": 32145,
-    "user": "labuser",
-    "privateKey": "-----BEGIN RSA PRIVATE KEY-----\n...",
-    "expiresAt": 1717500000000,
-    "timeRemainingSeconds": 1543,
-    "status": "running",
-    "connectCommand": "ssh -i <key-file> -p 32145 labuser@1.2.3.4"
-  }
-}
-```
+| Variable | Purpose |
+|----------|---------|
+| `HOST_IP` | Public IP users SSH into |
+| `PORT`, `BIND_HOST` | API listen address (default `3000`, `0.0.0.0`) |
+| `JWT_SECRET` | Signs lab JWTs (min 32 chars). Panel tokens use a key *derived* from it, so a panel token can never pass the `/labs/*` guard |
+| `ADMIN_KEY` | Legacy shared admin key (acts as `owner`). Platform admin routes **fail closed** if unset |
+| `DISABLE_ADMIN_KEY=1` | Turn the shared key off once named admins exist |
+| `R2_ACCOUNT_ID`, `R2_ACCESS_KEY`, `R2_SECRET_KEY`, `R2_BUCKET` | Cloudflare R2 for snapshots/backups |
+| `LABS_DATA_KEY` | 32-byte key (64 hex / base64) that encrypts SSH private keys at rest. **Unset = plaintext (old behaviour). If you lose it, sealed values are unrecoverable — keep a copy off the server** |
+| `LABS_DATA_DIR` | Platform data dir (default `data/`, git-ignored, survives deploys) |
+| `LABS_STORE_DIR` | Legacy single-file stores dir (default repo root) |
+| `MAIL_WEBHOOK_URL`, `MAIL_WEBHOOK_TOKEN` | HTTPS mail API for email (SMTP stays blocked on servers) |
+| `ALERT_WEBHOOK_URL` | Operator push alerts (ntfy/Telegram bridge etc.) |
+| `INTERNAL_SECRET` | Guards the internal Caddy "ask" endpoint |
 
-**Error responses:**
-- `400` — Invalid UUID format
-- `404` — Session not found or already expired
+Email and alerts do nothing until their webhooks are configured.
 
 ---
 
-### DELETE /labs/:uuid
-Manually destroy a container before the 30-minute auto-expiry.
+## API overview
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "uuid": "550e8400-...",
-    "destroyed": true,
-    "reason": "manual"
-  }
-}
-```
+### Labs (app-facing, Bearer JWT from `/api/auth/integrity-token`)
 
----
+| Method | Path | Notes |
+|--------|------|-------|
+| POST | `/labs/provision` | Create a lab. Body `{ "uuid": "<uuid v4>" }`. `409` uuid in use, `503` at capacity / maintenance / sales paused |
+| GET | `/labs/:uuid` | SSH details for a session |
+| DELETE | `/labs/:uuid` | End a session |
+| GET | `/labs/stats` | Capacity |
+| POST | `/labs/entitlement/verify-purchase` | Verify a Play purchase token (real Play Developer API) |
+| POST | `/labs/panel/pairing-code` | App asks for a one-time code to sign in to the web panel |
+| GET | `/health`, `/api/labs/config` | Public |
 
-### GET /labs/stats
-Check current capacity.
+UUIDs are client-provided v4. Ownership is only enforced on GET/DELETE when
+`requireDeviceHeader` is on **and** the app sends `x-device-id`; until then
+the old behaviour stays (valid token + uuid).
 
-**Response:**
-```json
-{
-  "success": true,
-  "data": {
-    "activeSessions": 3,
-    "maxConcurrent": 20,
-    "availableSlots": 17
-  }
-}
-```
+### User panel — `/api/panel/*` (session token, per-route rate limits)
 
----
+- **Sign-in:** no passwords. App generates a pairing code → user types it in
+  the panel → session token (or a TOTP challenge first if the account has
+  2FA). `signin`, `signin/totp`, `me`, `signout`.
+- **Servers:** detail, power (start/stop), backups (list / create / restore /
+  download), port forwards, UDP request, IP allow-rules, custom domains
+  (add / check / remove).
+- **Account:** SSH public keys, notifications, activity, support tickets,
+  help, active sessions (revoke one / all others), email link + confirm,
+  2FA start/confirm/disable, scheduled account deletion (+ cancel), data
+  export.
 
-### GET /health
-Simple health check.
+### Admin — `/api/admin/*`
 
-```json
-{ "status": "ok", "timestamp": "2026-06-04T12:00:00.000Z" }
-```
+- **Legacy** (`routes/admin-routes.js`): stats, settings, debug whitelist,
+  session limits, pro/subscriber devices, persisted-lab config, verified
+  entitlements, snapshot failures, bans, activity, suspicious, firewall
+  status, persisted labs (resume / delete).
+- **Platform** (`routes/admin-platform-routes.js`), role-gated
+  (`viewer` < `support` < `owner`): named admin login / bootstrap / 2FA /
+  admin management, users (+ cancel deletion, revoke sessions), fleet,
+  plans, billing ledger and manual grants, capacity, backups, abuse reports,
+  UDP requests, blocked domains, ops (settings, announcements, test alert),
+  tamper-evident audit log (+ verify), tickets.
 
----
+### Public platform
 
-## UUID Rules
-
-- Must be a valid UUID v4 format: `xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx`
-- Provided by the client — the API does not generate UUIDs
-- Must be unique — creating with an existing UUID returns 409
-- Same UUID used for provision, get details, and destroy
-
----
-
-## Container Details
-
-- **Base image:** Debian Bookworm (slim)
-- **SSH user:** `labuser` (sudo, no password)
-- **Auth:** SSH key only (no password login)
-- **Port:** Random from range 32000–33000, mapped to host
-- **Lifetime:** 30 minutes, then auto-destroyed
-- **Network:** Fully open (bridge mode, no restrictions)
-- **Pre-installed:** curl, wget, vim, nano, git, htop, net-tools, ping, dig, procps
+`GET /api/public/status`, `POST /api/public/abuse-report`,
+`GET /internal/caddy/ask` (certificate-issue check for the future Caddy
+layer).
 
 ---
 
-## Notes
+## What the platform layer does
 
-- Sessions are stored in memory — restarting the server loses all session state
-  (containers will still be running, clean them up with `docker rm -f $(docker ps -q --filter name=lab-)`)
-- Private keys are only available at provision time and via GET /labs/:uuid — store them client-side
-- On server restart, run: `docker rm -f $(docker ps -aq --filter name=lab-)` to clean orphaned containers
+- **Accounts** (`lib/platform/accounts.js`) — created from a device, grown by
+  proof of purchase. A verified Play purchase token is the unique key for a
+  paid account, so a reinstall / phone swap joins the existing account rather
+  than creating a second. Email is optional and linkable later.
+- **Persisted servers** — snapshot/restore through R2, boot-time auto-resume,
+  reclaim sweep for lapsed entitlements, versioned backups (every upload is a
+  new object, newest N kept, never prunes the newest), per-uuid lifetime
+  bandwidth that survives container restores.
+- **Admins** — named admins with roles and optional TOTP; the shared
+  `ADMIN_KEY` keeps working until `DISABLE_ADMIN_KEY=1`.
+- **Audit log** — append-only and hash-chained; `GET /api/admin/audit/verify`
+  detects edited or deleted lines. Tamper-*evident*, not tamper-proof: ship
+  the latest hash off the server for real immutability.
+- **Sweeps** (`lib/platform/sweeps.js`, every 15 min) — notifications (backup
+  failed, deletion warning, suspension, plan expiring; once per event),
+  grant expiry, scheduled account deletion, health alerts (once per *new*
+  problem), optional backup verification.
+- **Data safety** (`lib/json-store.js`) — writes go temp file → fsync → keep
+  previous as `.bak` → rename. A corrupt file is never silently treated as
+  empty, so a crash can no longer wipe records.
+- **Disk limit** — enforced with XFS project quota (Podman's own
+  `--storage-opt size=` needs a capability the rootless runner lacks).
+- **Panel isolation** — panel responses are built field by field
+  (`lib/panel-servers.js`), so SSH private keys, container ids and quota
+  project ids cannot leak; user-facing text says "server", never the runtime.
+
+---
+
+## Settings & switches
+
+Stored in `settings.json` (git-ignored), editable from the admin panel. All
+default to "no change from today":
+
+| Setting | Default | Effect |
+|---------|---------|--------|
+| `persistedLabsEnabled` | off | Kill switch for saved servers; turn on only after the app update that understands their response shape ships |
+| `requireDeviceHeader` | off | Enforce ownership on `GET/DELETE /labs/:uuid` |
+| `maintenanceMode` | off | Blocks **new** servers only |
+| `salesPaused` | off | Blocks **new paid** servers only |
+| `maxServers` | unlimited | Global cap |
+| `applyPlanLimits` | off | Apply plan numbers to new servers; otherwise built-in limits in `lib/constants.js` |
+| `portForwardingEnforced` | off | Only turn on once a host forwarding layer exists |
+| `forwardPortStart/End` | 40000–44999 | External forward port pool |
+| `udpRequestsOpen` | off | Users cannot even request UDP until on |
+| `domainRoutingEnabled` | off | Only once the HTTPS proxy exists |
+| `accountDeletionSweepEnabled` | off | **Destructive** — deletes servers + account when due |
+| `accountDeletionDelayDays` | 7 | Grace before deletion |
+| `backupIntervalHours` / `backupRetention` | 24 / 3 | Backup cadence and versions kept |
+| `backupVerifyEnabled` / `IntervalDays` | off / 7 | Periodic restore check |
+| `reclaimGraceDays` | 30 | How long a lapsed user's snapshot is held |
+| `freeSessionMinutes` / `proSessionMinutes` | 30 / 120 | Ephemeral lifetime |
+
+---
+
+## Container details
+
+- Debian Bookworm slim, full systemd, sshd; user `labuser` (sudo, no
+  password); SSH key auth only
+- Limits (`lib/constants.js`): 200 MB RAM (+100 MB swap), 50% of one CPU,
+  512 PIDs, 2 GB disk, max 10 concurrent labs
+- SSH port: random 32000–33000
+- Host-side egress DROP rules scoped to lab traffic by the runner's uid (`firewall-egress.js`); a lab's own root cannot touch them
+
+## Deploy
+
+Pushing to `main` runs `.github/workflows/deploy.yml`, which SSHes to the
+server and runs `deploy.sh`: `git checkout -f origin/main`, install deps,
+**build both panels**, restart, verify `/health`, and **auto-roll back** to
+the previous commit if it does not come up. Untracked data (`data/`,
+`*.json` stores) survives because deploy only does `git checkout -f`.
+
+---
+
+## Known limits
+
+These exist as **records only** — nothing enforces or serves them yet:
+
+- **Port forwards** and **IP allow-rules** are `draft`; no host layer opens a
+  port or blocks an address.
+- **Custom domains** are records + verification; no Caddy/HTTPS routing yet.
+- **UDP** is request-only.
+- **Refunds/chargebacks** are only noticed via periodic re-verification;
+  there is no Play real-time-notification listener.
+- **Key sync** (`lib/platform/key-sync.js`, writes owner SSH keys into a
+  server's `authorized_keys`) is not verified against a real container in
+  the tests.
+- **Email / alerts** need webhooks configured and were never tested against
+  a real endpoint.
+- The **user and admin panel front ends** have no automated tests.
+- The audit log is tamper-evident, not tamper-proof.
+- Ephemeral sessions are in memory; a restart loses their state (orphaned
+  containers: `podman rm -f` those named `lab-*`). Persisted servers are
+  recovered from disk and auto-resume at boot.
