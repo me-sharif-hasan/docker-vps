@@ -67,6 +67,13 @@ jobs:
             npm run build
             cd ..
 
+            # User panel (served at /panel/). Unlike the admin panel the
+            # server still boots without it, so a failed build here must not
+            # block the deploy or the health check below - it only leaves
+            # /panel/ unavailable, and says so loudly in this log.
+            (cd user-panel && npm install && npm run build) \
+              || echo "WARNING: user-panel build failed - /panel/ will be unavailable"
+
             # Load environment config for the app
             set -a
             [ -f .env ] && . .env
