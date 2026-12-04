@@ -13,6 +13,7 @@ import Settings from '../views/admin/Settings'
 
 import Users from '../views/platform/Users'
 import Fleet from '../views/platform/Fleet'
+import Hosts from '../views/platform/Hosts'
 import Plans from '../views/platform/Plans'
 import Billing from '../views/platform/Billing'
 import Capacity from '../views/platform/Capacity'
@@ -34,6 +35,7 @@ const pages = {
   '/settings': Settings,
   '/users': Users,
   '/fleet': Fleet,
+  '/hosts': Hosts,
   '/plans': Plans,
   '/billing': Billing,
   '/capacity': Capacity,

@@ -15,6 +15,7 @@ const adminRoutes = require('./routes/admin-routes')
 const panelRoutes = require('./routes/panel-routes')
 const adminPlatformRoutes = require('./routes/admin-platform-routes')
 const publicPlatformRoutes = require('./routes/public-platform-routes')
+const adminHostsRoutes = require('./routes/admin-hosts-routes')
 const appServerRoutes = require('./routes/app-server-routes')
 const panelCredentialRoutes = require('./routes/panel-credential-routes')
 
@@ -105,6 +106,7 @@ app.register(adminRoutes)
 app.register(panelRoutes)
 app.register(adminPlatformRoutes)
 app.register(publicPlatformRoutes)
+app.register(adminHostsRoutes)
 app.register(appServerRoutes)
 app.register(panelCredentialRoutes)
 
@@ -120,6 +122,13 @@ const start = async () => {
     const persistedLabs = require('./lib/persisted-lab-lifecycle')
     require('./lib/platform/key-sync').register(persistedLabs)
     startBackgroundReconciliation()
+    // Host health: every two minutes once any extra machine exists or the
+    // switch is on. A slow or dead host never blocks the others.
+    const hostHealth = require('./lib/hosts/health')
+    const hostsStore = require('./lib/hosts/store')
+    const checkHosts = () => { if (hostsStore.all().length || require('./settings').settings.hostsEnabled) hostHealth.checkAll().catch(err => app.log.error(err)) }
+    setTimeout(checkHosts, 20 * 1000).unref()
+    setInterval(checkHosts, 2 * 60 * 1000).unref()
     require('./lib/platform/sweeps').start(15 * 60 * 1000, {
       deleteSaved: (uuid) => persistedLabs.forceDeletePersistedLab(uuid),
       deleteLab: (uuid) => require('./container-manager').destroyContainer(uuid)

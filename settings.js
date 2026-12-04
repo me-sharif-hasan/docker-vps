@@ -64,6 +64,25 @@ function applyDefaults (loaded) {
   if (typeof loaded.accountDeletionSweepEnabled !== 'boolean') loaded.accountDeletionSweepEnabled = false // destructive: off until you turn it on
   if (typeof loaded.backupVerifyEnabled !== 'boolean') loaded.backupVerifyEnabled = false
   if (typeof loaded.backupVerifyIntervalDays !== 'number' || loaded.backupVerifyIntervalDays < 1) loaded.backupVerifyIntervalDays = 7
+  // Multi-host (extra machines running only podman, reached over SSH and an
+  // IP Proxy WireGuard hub). OFF by default: with it off every server is placed
+  // on the master exactly as before, whatever hosts are registered.
+  if (typeof loaded.hostsEnabled !== 'boolean') loaded.hostsEnabled = false
+  if (loaded.masterCapacity !== null && (!Number.isInteger(loaded.masterCapacity) || loaded.masterCapacity < 1)) loaded.masterCapacity = null
+  // Where lab traffic LEAVES from on extra hosts: 'all' = every lab through the
+  // IP Proxy, 'free' = only free labs (saved servers leave directly), 'open' =
+  // no proxy. 'all' is what a freshly set-up host already does.
+  if (!['all', 'free', 'open'].includes(loaded.proxyMode)) loaded.proxyMode = 'all'
+  // A second IP Proxy being prepared (never used until the admin switches to it)
+  // and the one that was replaced (kept so a switch can be undone by hand).
+  if (!loaded.proxyCandidate || typeof loaded.proxyCandidate !== 'object') loaded.proxyCandidate = null
+  if (!loaded.proxyPrevious || typeof loaded.proxyPrevious !== 'object') loaded.proxyPrevious = null
+  if (!loaded.oracle || typeof loaded.oracle !== 'object') loaded.oracle = {}
+  const o = loaded.oracle
+  for (const [k, v] of Object.entries({ address: '', sshUser: '', sshKeyPath: '', knownHostsFile: '', hostKeyFingerprint: '', pendingHostKey: '', pendingFingerprint: '', wgInterface: 'wg0', wgPublicKey: '', wgEndpoint: '', publicIp: '', tunnelPrefix: '10.200.0.', bastionTunnelIp: '10.200.0.1', autoConfigure: false })) {
+    if (typeof o[k] !== typeof v) o[k] = v
+  }
+  if (!Number.isInteger(o.sshPort)) o.sshPort = 22
   return loaded
 }
 

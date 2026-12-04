@@ -12,9 +12,9 @@ export default function Fleet() {
     <div className="space-y-5">
       <Err>{error || act.error}</Err>
       <Panel title="Saved servers" hint="Suspend keeps the data but stops the server and blocks start, restore and reinstall.">
-        <Rows head={['Server', 'Account', 'State', 'Limits', 'Last backup', 'Backup status', 'Actions']} empty="No saved servers."
+        <Rows head={['Server', 'Host', 'Account', 'State', 'Limits', 'Last backup', 'Backup status', 'Actions']} empty="No saved servers."
           rows={servers.map((s) => [
-            s.uuid.slice(0, 8), s.accountId ? s.accountId.slice(0, 8) : '-', <StatusPill key="st" status={s.state} />,
+            s.uuid.slice(0, 8), s.hostName || 'Master', s.accountId ? s.accountId.slice(0, 8) : '-', <StatusPill key="st" status={s.state} />,
             s.limits ? `${s.limits.memoryMb} MB / ${s.limits.disk}` : 'built-in',
             when(s.lastBackupAt), s.lastBackupError ? `FAILING: ${s.lastBackupError}` : s.backupCheck ? (s.backupCheck.ok ? 'verified readable' : 'verify failed') : '-',
             <span key="a" className="flex flex-wrap gap-1">
@@ -27,8 +27,8 @@ export default function Fleet() {
             </span>])} />
       </Panel>
       <Panel title="Free labs">
-        <Rows head={['Lab', 'State', 'SSH port', 'Started', 'Expires']} empty="No free labs running."
-          rows={(data?.labs || []).map((l) => [l.uuid.slice(0, 8), <StatusPill key="s" status={l.state} />, l.sshPort, when(l.createdAt), when(l.expiresAt)])} />
+        <Rows head={['Lab', 'Host', 'State', 'SSH port', 'Started', 'Expires']} empty="No free labs running."
+          rows={(data?.labs || []).map((l) => [l.uuid.slice(0, 8), l.hostName || 'Master', <StatusPill key="s" status={l.state} />, l.sshPort, when(l.createdAt), when(l.expiresAt)])} />
       </Panel>
     </div>
   )

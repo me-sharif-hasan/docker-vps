@@ -10,6 +10,7 @@ const {
 const { isValidUuid } = require('../validate')
 const { settings } = require('../settings')
 const { callerMayAccess } = require('../lib/lab-owner')
+const placement = require('../lib/hosts/placement')
 
 // Everything under /labs/* - the JWT bearer guard for this prefix is
 // registered globally in server.js (see its comment on why the check is
@@ -87,7 +88,7 @@ module.exports = async function labsRoutes(app) {
 
     try {
       const result = await provisionContainer(uuid, deviceId, request.ip, { temporary: temporary === true })
-      const host = process.env.HOST_IP || '127.0.0.1'
+      const host = placement.publicIpForUuid(result.uuid)
 
       const message = result.timeRemainingSeconds == null
         ? 'Persisted lab - no session time limit'
@@ -191,7 +192,7 @@ module.exports = async function labsRoutes(app) {
 
     try {
       const details = getConnectionDetails(uuid)
-      const host = process.env.HOST_IP || '127.0.0.1'
+      const host = details.host
       return {
         success: true,
         data: {

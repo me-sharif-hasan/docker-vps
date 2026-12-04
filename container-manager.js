@@ -14,6 +14,8 @@ const { computeEntitlement } = require('./lib/entitlement')
 const verifiedEntitlements = require('./lib/verified-entitlement-store')
 const { startReverifySweep } = require('./lib/entitlement-reverify')
 const persistedLabs = require('./lib/persisted-lab-lifecycle')
+const hostExec = require('./lib/hosts/exec')
+const placement = require('./lib/hosts/placement')
 const { reapOrphans } = require('./lib/orphan-reaper')
 
 // Lifecycle orchestration only - this is the one module that decides policy
@@ -69,20 +71,31 @@ async function provisionContainer(uuid, deviceId, ip, { temporary = false } = {}
   // session was already handed back above).
   require('./lib/platform/gates').assertAcceptingNew(settings, 'lab')
 
-  if (sessions.size >= MAX_CONCURRENT) {
+  // Where this lab runs. With hosts switched off this is always the master.
+  const host = placement.pickHost()
+
+  // The long-standing cap applies to labs on the master; other hosts are
+  // limited by their own capacity (checked by placement).
+  const localLabs = [...sessions.values()].filter(x => placement.idOf(x) === 'local').length
+  if (hostExec.isLocal(host) && localLabs >= MAX_CONCURRENT) {
     throw new Error('Maximum concurrent sessions reached. Try again later.')
   }
 
+  return hostExec.runOn(host, () => provisionEphemeralOnHost(host, uuid, deviceId, ip, entitlement, temporary))
+}
+
+async function provisionEphemeralOnHost(host, uuid, deviceId, ip, entitlement, temporary) {
   await buildImageIfNeeded()
 
   const { privateKey, publicKey } = await generateSshKeyPair()
-  const sshPort = getRandomPort()
+  const range = placement.portRangeFor(host)
+  const sshPort = getRandomPort(range.portStart, range.portEnd)
   usedPorts.add(sshPort)
 
   const projectId = nextProjectId()
   let containerId
   try {
-    containerId = await createContainer(uuid, publicKey, sshPort)
+    containerId = await createContainer(uuid, publicKey, sshPort, undefined, undefined, { outboundVia: placement.outboundBindFor(host) })
     await assignDiskQuota(containerId, projectId)
     await openFirewallPort(uuid, sshPort)
     // The container is "running" the instant podman returns, but systemd
@@ -118,7 +131,8 @@ async function provisionContainer(uuid, deviceId, ip, { temporary = false } = {}
     createdAt: Date.now(),
     expiresAt,
     status: 'running',
-    deviceId
+    deviceId,
+    hostId: host.hostId
   }
 
   sessions.set(uuid, session)
@@ -145,6 +159,21 @@ async function provisionContainer(uuid, deviceId, ip, { temporary = false } = {}
 // forever, so "End Session" silently did nothing and the lab kept running
 // and ticking its original countdown. Find and tear it down by name instead.
 async function destroyOrphanedByUuid(uuid) {
+  // With only the master this is the original single lookup. With extra hosts
+  // the container could be on any of them; "not found" on one means try next.
+  let lastErr = new Error('Session not found')
+  for (const host of placement.allHosts()) {
+    try {
+      return await hostExec.runOn(host, () => destroyOrphanedOnThisHost(uuid))
+    } catch (err) {
+      if (err.message !== 'Session not found') throw err
+      lastErr = err
+    }
+  }
+  throw lastErr
+}
+
+async function destroyOrphanedOnThisHost(uuid) {
   const containerName = `lab-${uuid}`
   let containerId
   try {
@@ -170,6 +199,16 @@ async function destroyOrphanedByUuid(uuid) {
 }
 
 async function destroyContainer(uuid, isAutoExpiry = false) {
+  // The session knows its host; labs on the master (and orphans, whose host is
+  // unknown) take the original path unchanged.
+  const session = sessions.get(uuid)
+  if (session && placement.idOf(session) !== 'local') {
+    return hostExec.runOn(placement.hostForRecord(session), () => destroyContainerHere(uuid, isAutoExpiry))
+  }
+  return destroyContainerHere(uuid, isAutoExpiry)
+}
+
+async function destroyContainerHere(uuid, isAutoExpiry = false) {
   // A persisted lab's "end session" is a snapshot-then-stop, never a
   // destroy - the uuid never lives in the ephemeral `sessions` Map at all,
   // so without this check it would otherwise fall through to
@@ -222,7 +261,7 @@ function getConnectionDetails(uuid) {
     }
     return {
       uuid,
-      host: process.env.HOST_IP || '127.0.0.1',
+      host: placement.publicIpFor(persistedRecord.hostId),
       port: persistedRecord.sshPort,
       user: 'labuser',
       privateKey: persistedRecord.privateKey,
@@ -242,7 +281,7 @@ function getConnectionDetails(uuid) {
 
   return {
     uuid,
-    host: process.env.HOST_IP || '127.0.0.1',
+    host: placement.publicIpFor(session.hostId),
     port: session.sshPort,
     user: 'labuser',
     privateKey: session.privateKey,
@@ -253,6 +292,17 @@ function getConnectionDetails(uuid) {
 }
 
 async function forceDestroyContainer(containerId) {
+  // The admin passes a container id; find which host has it.
+  let lastErr
+  for (const host of placement.allHosts()) {
+    try {
+      return await hostExec.runOn(host, () => forceDestroyHere(containerId))
+    } catch (err) { lastErr = err }
+  }
+  throw lastErr
+}
+
+async function forceDestroyHere(containerId) {
   const { stdout } = await podman(['inspect', containerId, '--format', '{{.Name}}'])
   const name = stdout.trim().replace(/^\//, '')
   const uuid = name.replace(/^lab-/, '')
@@ -300,6 +350,14 @@ async function forceDestroyContainer(containerId) {
 // session (restart wiped the in-memory timer) once they are older than any
 // session could legitimately be. Never throws.
 async function reapOrphanedContainers() {
+  const results = []
+  for (const host of placement.allHosts()) {
+    results.push(await hostExec.runOn(host, () => reapOrphansHere(host)))
+  }
+  return results[0]
+}
+
+async function reapOrphansHere(host) {
   try {
     return await reapOrphans({
       settings,
@@ -311,7 +369,7 @@ async function reapOrphanedContainers() {
         }))
       },
       isTracked: (uuid) => sessions.has(uuid) || persistedLabs.isPersistedUuid(uuid),
-      destroyByUuid: (uuid) => destroyOrphanedByUuid(uuid),
+      destroyByUuid: (uuid) => destroyOrphanedOnThisHost(uuid),
       log: (m) => console.log(m)
     })
   } catch (err) {
@@ -333,11 +391,21 @@ function isUuidConflict(uuid) {
 // file used to shell out to sudo/podman/ufw immediately) - the caller
 // (server.js's start()) invokes this explicitly once the app is up, which
 // also means this module can be required in a test without a live host.
+// Runs a host-level job on the master and on every ready slave. A slave that
+// is unreachable must not stop the others (or the master), so each is isolated.
+async function onEveryHost(job) {
+  for (const host of placement.allHosts()) {
+    try { await hostExec.runOn(host, job) } catch (err) { console.error(`Host ${host.hostId}: ${err.message}`) }
+  }
+}
+const reconcileEverywhere = () => onEveryHost(reconcileFirewallRules)
+const egressEverywhere = () => onEveryHost(ensureEgressBlockRules)
+
 function startBackgroundReconciliation() {
-  reconcileFirewallRules()
-  ensureEgressBlockRules()
-  setInterval(reconcileFirewallRules, FIREWALL_RECONCILE_INTERVAL_MS)
-  setInterval(ensureEgressBlockRules, FIREWALL_RECONCILE_INTERVAL_MS)
+  reconcileEverywhere()
+  egressEverywhere()
+  setInterval(reconcileEverywhere, FIREWALL_RECONCILE_INTERVAL_MS)
+  setInterval(egressEverywhere, FIREWALL_RECONCILE_INTERVAL_MS)
   // Persisted labs are meant to run continuously - a restart must not be
   // silent downtime for whatever's running inside (cron jobs etc.) until
   // the owner happens to reopen the app.

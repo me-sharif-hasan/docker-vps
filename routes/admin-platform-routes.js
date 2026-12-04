@@ -30,6 +30,9 @@ const svc = require('../lib/platform/service')
 // admin's own name. See lib/platform/admin-guard.js for how callers prove who
 // they are, and lib/admin-auth.js for the older routes in admin-routes.js.
 
+const hostsStore = require('../lib/hosts/store')
+const hostName = (id) => (!id || id === 'local' ? 'Master' : ((hostsStore.get(id) || {}).name || 'Removed host'))
+
 module.exports = async function adminPlatformRoutes (app) {
   const ok = (data) => ({ success: true, data })
   const bad = (reply, err, code = 400) => reply.code(code).send({ success: false, error: err.message || String(err) })
@@ -145,12 +148,12 @@ module.exports = async function adminPlatformRoutes (app) {
     const saved = persistedStore.all().map(r => {
       const acc = accounts.findByDevice(r.deviceId)
       return {
-        uuid: r.uuid, kind: 'server', state: r.state, sshPort: r.sshPort, createdAt: r.createdAt, accountId: acc ? acc.accountId : null,
+        uuid: r.uuid, kind: 'server', hostId: r.hostId || 'local', hostName: hostName(r.hostId), state: r.state, sshPort: r.sshPort, createdAt: r.createdAt, accountId: acc ? acc.accountId : null,
         limits: r.limits || null, lastBackupAt: r.lastBackupAt || null, lastBackupError: r.lastBackupError || null,
         backupCheck: persistedLabs.getBackupCheck(r.uuid) || null, suspendedAt: r.suspendedAt || null
       }
     })
-    const labs = [...sessions.values()].map(s => ({ uuid: s.uuid, kind: 'lab', state: s.expiresAt > Date.now() ? 'running' : 'expired', sshPort: s.sshPort, createdAt: s.createdAt, expiresAt: s.expiresAt }))
+    const labs = [...sessions.values()].map(s => ({ uuid: s.uuid, kind: 'lab', hostId: s.hostId || 'local', hostName: hostName(s.hostId), state: s.expiresAt > Date.now() ? 'running' : 'expired', sshPort: s.sshPort, createdAt: s.createdAt, expiresAt: s.expiresAt }))
     return ok({ servers: saved, labs })
   })
 

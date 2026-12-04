@@ -1,8 +1,6 @@
 'use strict'
 
-const { execFile } = require('child_process')
-const { promisify } = require('util')
-const execFileAsync = promisify(execFile)
+const hostExec = require('./lib/hosts/exec')
 
 // Must match RUNNER_USER in container-manager.js — pasta (podman's rootless
 // network backend) opens its host-side relay sockets under whichever uid
@@ -39,7 +37,7 @@ function ruleArgs (port) {
 
 async function ruleExists (bin, port) {
   try {
-    await execFileAsync('sudo', [bin, '-C', ...ruleArgs(port)])
+    await hostExec.sudo([bin, '-C', ...ruleArgs(port)])
     return true
   } catch {
     return false
@@ -53,7 +51,7 @@ async function ensureEgressBlockRules () {
     for (const port of ABUSE_PORTS) {
       try {
         if (!(await ruleExists(bin, port))) {
-          await execFileAsync('sudo', [bin, '-A', ...ruleArgs(port)])
+          await hostExec.sudo([bin, '-A', ...ruleArgs(port)])
         }
       } catch (err) {
         console.error(`Egress block rule failed for ${bin} port ${port}:`, err.message)
