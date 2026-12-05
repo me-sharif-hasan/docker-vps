@@ -26,9 +26,10 @@ export default function SignIn() {
   }
 
   return (
-    <div className="flex h-screen w-full items-center justify-center bg-lightPrimary dark:bg-navy-900">
-      <div className="w-full max-w-md rounded-[20px] bg-white p-8 shadow-3xl shadow-shadow-500 dark:bg-navy-800 dark:shadow-none">
-        <h3 className="mb-1 text-2xl font-bold text-navy-700 dark:text-white">ServerKit Labs</h3>
+    <div className="flex min-h-screen w-full items-center justify-center p-4">
+      <div className="card w-full max-w-md p-8">
+        <img src={`${import.meta.env.BASE_URL}logo.png`} alt="" className="mb-4 h-14 w-14 rounded-2xl" />
+        <h3 className="mb-1 text-2xl font-bold text-navy-700 dark:text-white">ServerKit Admin</h3>
         <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
           {mode === 'named' ? 'Sign in with your admin account.' : 'Shared admin key (legacy). Everything you do is logged as "admin-key", not as a person.'}
         </p>

@@ -26,7 +26,7 @@ export const setAdminToken = (t) => sessionStorage.setItem(TOKEN_STORAGE, t)
 export const clearAdminToken = () => sessionStorage.removeItem(TOKEN_STORAGE)
 export const hasCredentials = () => !!(getAdminToken() || getAdminKey())
 
-function authHeaders() {
+export function authHeaders() {
   const token = getAdminToken()
   return token ? { Authorization: `Bearer ${token}` } : { 'x-admin-key': getAdminKey() }
 }
@@ -197,7 +197,16 @@ export const api = {
   tickets: (status = '') => request(`/api/admin/tickets${status ? `?status=${status}` : ''}`),
   ticket: (id) => request(`/api/admin/tickets/${id}`),
   replyTicket: (id, body) => request(`/api/admin/tickets/${id}/reply`, { method: 'POST', body: { body } }),
-  setTicketStatus: (id, status) => request(`/api/admin/tickets/${id}/status`, { method: 'POST', body: { status } })
+  setTicketStatus: (id, status) => request(`/api/admin/tickets/${id}/status`, { method: 'POST', body: { status } }),
+  startTicket: (accountId, body) => request(`/api/admin/users/${accountId}/tickets`, { method: 'POST', body }),
+  triageTicket: (id, body) => request(`/api/admin/tickets/${id}/triage`, { method: 'POST', body }),
+  noteTicket: (id, body) => request(`/api/admin/tickets/${id}/notes`, { method: 'POST', body: { body } }),
+  diagnoseServer: (id, uuid) => request(`/api/admin/tickets/${id}/diagnose`, { method: 'POST', body: { uuid } }),
+  fixServer: (id, uuid, action) => request(`/api/admin/tickets/${id}/fix`, { method: 'POST', body: { uuid, action } }),
+  openSupportConsole: (id, cols, rows) => request(`/api/admin/tickets/${id}/console`, { method: 'POST', body: { cols, rows } }),
+  consoleInput: (id, data) => request(`/api/admin/console/${id}/input`, { method: 'POST', body: { data } }),
+  consoleResize: (id, cols, rows) => request(`/api/admin/console/${id}/resize`, { method: 'POST', body: { cols, rows } }),
+  consoleClose: (id) => request(`/api/admin/console/${id}`, { method: 'DELETE' })
 }
 
 export { ApiError }

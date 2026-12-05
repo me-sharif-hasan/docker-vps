@@ -1,69 +1,44 @@
 import React from 'react'
+import { Link } from 'react-router-dom'
 import { FiAlignJustify } from 'react-icons/fi'
 import { RiMoonFill, RiSunFill } from 'react-icons/ri'
-import { MdLogout } from 'react-icons/md'
-import Dropdown from '../dropdown/Dropdown'
+import { MdLogout, MdSearch, MdSupportAgent } from 'react-icons/md'
 import { useAuth } from '../../context/AuthContext'
 
-export default function Navbar({ onOpenSidenav, brandText }) {
-  const [darkmode, setDarkmode] = React.useState(document.body.classList.contains('dark'))
+const iconButton = 'rounded-xl border border-gray-200 p-2 text-gray-700 hover:border-brand-500 dark:border-white/10 dark:bg-white/5 dark:text-white'
+
+export default function Navbar({ onOpenSidenav, onSearch, route, me, waiting }) {
+  const [dark, setDark] = React.useState(document.documentElement.classList.contains('dark'))
   const { signOut } = useAuth()
+  const toggle = () => {
+    document.documentElement.classList.toggle('dark', !dark)
+    localStorage.setItem('serverkit_admin_theme', dark ? 'light' : 'dark')
+    setDark(!dark)
+  }
 
   return (
-    <nav className="sticky top-4 z-40 flex flex-row flex-wrap items-center justify-between rounded-xl bg-white/10 p-2 backdrop-blur-xl dark:bg-[#0b14374d]">
-      <div className="ml-[6px]">
-        <p className="shrink text-[28px] capitalize text-navy-700 dark:text-white">
-          <span className="font-bold capitalize">{brandText}</span>
-        </p>
+    <header className="glass sticky top-3 z-30 flex items-center gap-3 rounded-2xl border px-3 py-2">
+      <button type="button" aria-label="Open menu" className={`${iconButton} xl:hidden`} onClick={onOpenSidenav}><FiAlignJustify /></button>
+      <div className="min-w-0 leading-tight">
+        <p className="text-[11px] font-bold uppercase tracking-widest text-gray-500">{route.group}</p>
+        <h1 className="truncate text-lg font-bold text-navy-900 dark:text-white">{route.name}</h1>
       </div>
-
-      <div className="relative mt-[3px] flex h-[61px] flex-grow items-center justify-end gap-3 rounded-full bg-white px-4 py-2 shadow-xl shadow-shadow-500 dark:!bg-navy-800 dark:shadow-none md:flex-grow-0">
-        <span
-          className="flex cursor-pointer text-xl text-gray-600 dark:text-white xl:hidden"
-          onClick={onOpenSidenav}
-        >
-          <FiAlignJustify className="h-5 w-5" />
-        </span>
-
-        <div
-          className="cursor-pointer text-gray-600"
-          onClick={() => {
-            document.body.classList.toggle('dark')
-            setDarkmode(!darkmode)
-          }}
-        >
-          {darkmode ? (
-            <RiSunFill className="h-5 w-5 text-gray-600 dark:text-white" />
-          ) : (
-            <RiMoonFill className="h-5 w-5 text-gray-600 dark:text-white" />
-          )}
-        </div>
-
-        <Dropdown
-          button={
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-500 text-sm font-bold text-white">
-              A
-            </span>
-          }
-          children={
-            <div className="flex w-56 flex-col justify-start rounded-[20px] bg-white bg-cover bg-no-repeat shadow-xl shadow-shadow-500 dark:!bg-navy-700 dark:text-white dark:shadow-none">
-              <div className="p-4">
-                <p className="text-sm font-bold text-navy-700 dark:text-white">Signed in as admin</p>
-              </div>
-              <div className="h-px w-full bg-gray-200 dark:bg-white/20" />
-              <div className="flex flex-col p-4">
-                <button
-                  onClick={signOut}
-                  className="flex items-center gap-2 text-sm font-medium text-red-500 hover:text-red-600"
-                >
-                  <MdLogout className="h-4 w-4" /> Sign out
-                </button>
-              </div>
-            </div>
-          }
-          classNames="py-2 top-12 right-0 w-max"
-        />
+      <div className="ml-auto flex items-center gap-2">
+        {waiting > 0 && (
+          <Link to="/tickets" className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-3 py-2 text-xs font-bold">
+            <MdSupportAgent className="h-4 w-4" aria-hidden="true" />{waiting}<span className="hidden sm:inline">waiting for reply</span>
+          </Link>
+        )}
+        <button type="button" aria-label="Search" className={iconButton} onClick={onSearch}><MdSearch /></button>
+        <button type="button" aria-label={dark ? 'Light theme' : 'Dark theme'} className={iconButton} onClick={toggle}>{dark ? <RiSunFill /> : <RiMoonFill />}</button>
+        {me && (
+          <span className="hidden text-right leading-tight sm:block">
+            <span className="block text-sm font-bold text-navy-900 dark:text-white">{me.username}</span>
+            <span className="block text-[11px] capitalize text-gray-500">{me.role}</span>
+          </span>
+        )}
+        <button type="button" aria-label="Sign out" title="Sign out" className={iconButton} onClick={signOut}><MdLogout /></button>
       </div>
-    </nav>
+    </header>
   )
 }

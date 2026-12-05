@@ -4,6 +4,9 @@ import { HashRouter } from 'react-router-dom'
 import App from './App'
 import './index.css'
 
+// Dark unless this browser chose light.
+if (localStorage.getItem('serverkit_admin_theme') === 'light') document.documentElement.classList.remove('dark')
+
 // HashRouter deliberately, not BrowserRouter - the built app is served as
 // static files by Fastify at /dashboard with no SPA history-fallback route,
 // so a deep link like /dashboard/sessions would 404 on a hard refresh.

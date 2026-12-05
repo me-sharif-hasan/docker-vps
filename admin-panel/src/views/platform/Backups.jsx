@@ -16,7 +16,7 @@ export default function Backups() {
         <Rows head={['Server', 'State', 'Status', 'Last backup', 'Size', 'Verify', 'Error', '']} empty="No saved servers."
           rows={data.rows.map((r) => [r.uuid.slice(0, 8), r.state, <b key="s" className={color[r.status]}>{r.status}</b>, when(r.lastBackupAt), formatBytes(r.lastBackupSizeBytes),
             r.check ? (r.check.ok ? 'readable' : 'FAILED') : '-', r.lastBackupError || '',
-            <span key="a" className="flex gap-1"><Btn kind="ghost" onClick={() => act.run(() => api.fleetAction(r.uuid, 'backup'))}>Back up</Btn><Btn kind="ghost" onClick={() => act.run(() => api.fleetAction(r.uuid, 'verify-backup'))}>Verify</Btn></span>])} />
+            <span key="a" className="flex gap-2"><Btn kind="ghost" onClick={() => act.run(() => api.fleetAction(r.uuid, 'backup'))}>Back up</Btn><Btn kind="ghost" onClick={() => act.run(() => api.fleetAction(r.uuid, 'verify-backup'))}>Verify</Btn></span>])} />
       </Panel>
       <Panel title="Recent failures">
         <Rows head={['When', 'Server', 'Error']} empty="None in the last 24 h." rows={data.recentFailures.map((f) => [when(f.at), String(f.uuid).slice(0, 8), f.error])} />

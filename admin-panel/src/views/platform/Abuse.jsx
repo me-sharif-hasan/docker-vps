@@ -19,7 +19,7 @@ export default function Abuse() {
         <input className={`${inputCls} mb-3`} placeholder="optional note shown with your decision" value={note} onChange={(e) => setNote(e.target.value)} />
         <Rows head={['Server', 'Status', 'Use case', 'Requested', '']} empty="No UDP requests."
           rows={(udp.data?.requests || []).map((r) => [String(r.uuid).slice(0, 8), r.status, r.useCase, when(r.requestedAt),
-            <span key="a" className="flex gap-1">
+            <span key="a" className="flex gap-2">
               {r.status === 'requested' && <><Btn onClick={() => act.run(() => api.decideUdp(r.uuid, 'approved', note))}>Approve</Btn><Btn kind="danger" onClick={() => act.run(() => api.decideUdp(r.uuid, 'denied', note))}>Deny</Btn></>}
               {r.status === 'approved' && <ConfirmButton label="Revoke" onConfirm={() => act.run(() => api.revokeUdp(r.uuid, note))} />}
             </span>])} />

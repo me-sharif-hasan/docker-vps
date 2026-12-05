@@ -21,7 +21,7 @@ export default function Admins() {
           rows={(data || []).map((a) => [a.username,
             <select key="r" className={`${inputCls} w-28`} value={a.role} onChange={(e) => act.run(() => api.updateAdmin(a.adminId, { role: e.target.value }))}><option>owner</option><option>support</option><option>viewer</option></select>,
             a.totpEnabled ? 'on' : 'off', a.disabled ? 'disabled' : 'active', when(a.lastLoginAt),
-            <span key="a" className="flex gap-1">
+            <span key="a" className="flex gap-2">
               <Btn kind="ghost" onClick={() => act.run(() => api.updateAdmin(a.adminId, { disabled: !a.disabled }))}>{a.disabled ? 'Enable' : 'Disable'}</Btn>
               <ConfirmButton label="Remove" onConfirm={() => act.run(() => api.removeAdmin(a.adminId))} />
             </span>])} />

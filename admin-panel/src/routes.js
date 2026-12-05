@@ -3,29 +3,29 @@ import {
   MdBlock, MdHistory, MdSettings, MdPeople, MdDns, MdLayers, MdPayments, MdSpeed, MdBackup, MdGppBad, MdLanguage, MdTune, MdFactCheck, MdSupportAgent, MdAdminPanelSettings, MdStorage
 } from 'react-icons/md'
 
-// Flat route table, consumed by both the sidebar links and the router in
-// App.jsx - one source of truth, same pattern the horizon template uses.
+// Flat route table, consumed by the sidebar, the command palette and the
+// header - one source of truth. Order within a group is the order shown.
 const routes = [
-  { name: 'Dashboard', path: '/', icon: MdDashboard },
-  { name: 'Sessions', path: '/sessions', icon: MdOutlineDns },
-  { name: 'Persisted Labs', path: '/persisted-labs', icon: MdOutlineStorage },
-  { name: 'Entitlements', path: '/entitlements', icon: MdVerifiedUser },
-  { name: 'Bans', path: '/bans', icon: MdBlock },
-  { name: 'Activity', path: '/activity', icon: MdHistory },
-  { name: 'Settings', path: '/settings', icon: MdSettings },
-  { name: 'Users', path: '/users', icon: MdPeople },
-  { name: 'Fleet', path: '/fleet', icon: MdDns },
-  { name: 'Hosts', path: '/hosts', icon: MdStorage },
-  { name: 'Plans', path: '/plans', icon: MdLayers },
-  { name: 'Billing', path: '/billing', icon: MdPayments },
-  { name: 'Capacity', path: '/capacity', icon: MdSpeed },
-  { name: 'Backups', path: '/backups', icon: MdBackup },
-  { name: 'Abuse and UDP', path: '/abuse', icon: MdGppBad },
-  { name: 'Domains', path: '/domains', icon: MdLanguage },
-  { name: 'Operations', path: '/ops', icon: MdTune },
-  { name: 'Audit', path: '/audit', icon: MdFactCheck },
-  { name: 'Tickets', path: '/tickets', icon: MdSupportAgent },
-  { name: 'Admins', path: '/admins', icon: MdAdminPanelSettings }
+  { name: 'Dashboard', path: '/', icon: MdDashboard, group: 'Overview' },
+  { name: 'Support', path: '/tickets', icon: MdSupportAgent, group: 'Overview' },
+  { name: 'Users', path: '/users', icon: MdPeople, group: 'Customers' },
+  { name: 'Billing', path: '/billing', icon: MdPayments, group: 'Customers' },
+  { name: 'Entitlements', path: '/entitlements', icon: MdVerifiedUser, group: 'Customers' },
+  { name: 'Plans', path: '/plans', icon: MdLayers, group: 'Customers' },
+  { name: 'Fleet', path: '/fleet', icon: MdDns, group: 'Servers' },
+  { name: 'Sessions', path: '/sessions', icon: MdOutlineDns, group: 'Servers' },
+  { name: 'Persisted Labs', path: '/persisted-labs', icon: MdOutlineStorage, group: 'Servers' },
+  { name: 'Hosts', path: '/hosts', icon: MdStorage, group: 'Servers' },
+  { name: 'Capacity', path: '/capacity', icon: MdSpeed, group: 'Servers' },
+  { name: 'Backups', path: '/backups', icon: MdBackup, group: 'Servers' },
+  { name: 'Domains', path: '/domains', icon: MdLanguage, group: 'Servers' },
+  { name: 'Abuse and UDP', path: '/abuse', icon: MdGppBad, group: 'Safety' },
+  { name: 'Bans', path: '/bans', icon: MdBlock, group: 'Safety' },
+  { name: 'Activity', path: '/activity', icon: MdHistory, group: 'Safety' },
+  { name: 'Audit', path: '/audit', icon: MdFactCheck, group: 'Safety' },
+  { name: 'Operations', path: '/ops', icon: MdTune, group: 'System' },
+  { name: 'Settings', path: '/settings', icon: MdSettings, group: 'System' },
+  { name: 'Admins', path: '/admins', icon: MdAdminPanelSettings, group: 'System' }
 ]
 
 export default routes

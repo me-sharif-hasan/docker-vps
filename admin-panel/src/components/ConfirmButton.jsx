@@ -28,9 +28,7 @@ export default function ConfirmButton({ onConfirm, label, confirmLabel = 'Confir
     <button
       onClick={click}
       disabled={busy}
-      className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-60 ${
-        armed ? 'bg-red-500 text-white' : 'bg-red-50 text-red-600 hover:bg-red-100 dark:bg-red-500/10'
-      } ${className}`}
+      className={`btn btn-danger ${armed ? 'btn-armed' : ''} ${className}`}
     >
       {Icon && !busy && <Icon className="h-4 w-4" aria-hidden="true" />}{busy ? '...' : armed ? confirmLabel : label}
     </button>

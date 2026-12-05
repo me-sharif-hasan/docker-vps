@@ -4,11 +4,16 @@ import Card from '../../components/card/Card'
 import usePolling from '../../hooks/usePolling'
 import { api } from '../../api/client'
 import { formatRate, formatBytes } from '../../utils/format'
+import { Link } from 'react-router-dom'
+import { when } from '../../components/kit'
 
 export default function Dashboard() {
   const { data: stats, error: statsError } = usePolling(api.getStats, 5000)
   const { data: labsData, error: labsError } = usePolling(api.getPersistedLabs, 5000)
   const { data: firewall } = usePolling(api.getFirewallStatus, 15000)
+
+  const { data: tickets } = usePolling(() => api.tickets('open'), 30000)
+  const waiting = (tickets || []).filter(t => t.needsReply).sort((a, b) => a.updatedAt - b.updatedAt)
 
   const labs = labsData?.labs || []
   const running = labs.filter(l => l.state === 'running').length
@@ -21,6 +26,26 @@ export default function Dashboard() {
       {(statsError || labsError) && (
         <Card extra="mb-4 p-4 border border-red-200">
           <p className="text-sm font-medium text-red-500">{statsError || labsError}</p>
+        </Card>
+      )}
+
+      {waiting.length > 0 && (
+        <Card extra="mb-5 p-5">
+          <div className="mb-2 flex items-center justify-between">
+            <h4 className="text-lg font-bold text-navy-700 dark:text-white">Waiting for your reply</h4>
+            <Link to="/tickets" className="text-sm font-bold text-brand-600 dark:text-brand-500">Support desk</Link>
+          </div>
+          <ul className="flex flex-col gap-2">
+            {waiting.slice(0, 5).map(t => (
+              <li key={t.ticketId}>
+                <Link to={`/tickets?ticket=${t.ticketId}`} className="nav-item">
+                  <span className="truncate">{t.subject}</span>
+                  <span className="hidden truncate text-gray-500 sm:inline">{t.email || String(t.accountId).slice(0, 8)}</span>
+                  <span className="ml-auto shrink-0 text-xs text-gray-500">since {when(t.updatedAt)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </Card>
       )}
 

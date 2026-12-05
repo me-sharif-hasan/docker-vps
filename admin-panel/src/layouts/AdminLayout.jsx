@@ -3,6 +3,9 @@ import { Routes, Route, useLocation } from 'react-router-dom'
 import Navbar from '../components/navbar/Navbar'
 import Sidebar from '../components/sidebar/Sidebar'
 import routes from '../routes'
+import CommandPalette from '../components/CommandPalette'
+import usePolling from '../hooks/usePolling'
+import { api } from '../api/client'
 import Dashboard from '../views/admin/Dashboard'
 import Sessions from '../views/admin/Sessions'
 import PersistedLabs from '../views/admin/PersistedLabs'
@@ -50,36 +53,39 @@ const pages = {
 
 export default function AdminLayout() {
   const location = useLocation()
-  const [open, setOpen] = React.useState(window.innerWidth >= 1200)
+  const [open, setOpen] = React.useState(false)
+  const [search, setSearch] = React.useState(false)
+  const { data: me } = usePolling(api.me, 300000, [])
+  const { data: tickets } = usePolling(() => api.tickets('open'), 30000, [])
+  const waiting = (tickets || []).filter((t) => t.needsReply).length
 
   React.useEffect(() => {
-    const onResize = () => setOpen(window.innerWidth >= 1200)
-    window.addEventListener('resize', onResize)
-    return () => window.removeEventListener('resize', onResize)
+    const keys = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setSearch((v) => !v) }
+    }
+    window.addEventListener('keydown', keys)
+    return () => window.removeEventListener('keydown', keys)
   }, [])
 
-  const currentRoute = routes.find(r => r.path === location.pathname)?.name || 'Dashboard'
+  const route = routes.find(r => r.path === location.pathname) || routes[0]
 
   return (
-    <div className="flex h-full w-full">
-      <Sidebar open={open} onClose={() => setOpen(false)} />
-      <div className="h-full w-full bg-lightPrimary dark:!bg-navy-900">
-        <main className="mx-[12px] h-full flex-none transition-all md:pr-2 xl:ml-[313px]">
-          <div className="h-full">
-            <Navbar onOpenSidenav={() => setOpen(true)} brandText={currentRoute} />
-            <div className="mx-auto mb-auto h-full min-h-[84vh] p-2 pt-5 md:pr-2">
-              <Routes>
-                {Object.entries(pages).map(([path, Component]) => (
-                  <Route key={path} path={path} element={<Component />} />
-                ))}
-              </Routes>
-            </div>
-            <div className="p-3 text-center text-sm text-gray-500 dark:text-white/60">
-              ServerKit Labs Admin
-            </div>
+    <div className="min-h-full">
+      <Sidebar open={open} onClose={() => setOpen(false)} onSearch={() => setSearch(true)} badges={{ '/tickets': waiting }} />
+      <main className="px-3 xl:ml-64 xl:px-6">
+        <div className="mx-auto max-w-[1500px] pt-3">
+          <Navbar onOpenSidenav={() => setOpen(true)} onSearch={() => setSearch(true)} route={route} me={me} waiting={waiting} />
+          <div className="min-h-[84vh] pb-8 pt-5">
+            <Routes>
+              {Object.entries(pages).map(([path, Component]) => (
+                // A new search for a user starts the Users page afresh.
+                <Route key={path} path={path} element={<Component key={path === '/users' ? location.search : path} />} />
+              ))}
+            </Routes>
           </div>
-        </main>
-      </div>
+        </div>
+      </main>
+      {search && <CommandPalette onClose={() => setSearch(false)} />}
     </div>
   )
 }

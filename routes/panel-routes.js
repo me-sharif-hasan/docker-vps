@@ -18,6 +18,9 @@ const tickets = require('../lib/platform/tickets')
 const audit = require('../lib/platform/audit')
 const outbound = require('../lib/platform/outbound')
 const keySync = require('../lib/platform/key-sync')
+const serverUsage = require('../lib/platform/server-usage')
+const webConsole = require('../lib/platform/web-console')
+const consoleRoutes = require('./panel-console-routes')
 const svc = require('../lib/platform/service')
 const { startSession } = require('../lib/platform/panel-session')
 
@@ -141,6 +144,7 @@ module.exports = async function panelRoutes (app) {
 
   app.post('/api/panel/signout', guard, async (request) => {
     accounts.revokeSession(request.account.accountId, request.sid)
+    webConsole.closeForSession(request.sid)
     note(request, 'signout')
     return ok({ signedOut: true })
   })
@@ -158,6 +162,20 @@ module.exports = async function panelRoutes (app) {
       udp: approval ? { status: approval.status, note: approval.status === 'denied' ? approval.note : null } : { status: 'none' },
       capabilities: svc.capabilities()
     })
+  })
+
+  // ── live usage ───────────────────────────────────────────────────────
+  app.get('/api/panel/servers/:uuid/usage', { preHandler: requireSession, config: { rateLimit: { max: 60, timeWindow: '1 minute', keyGenerator: consoleRoutes.bySession } } }, async (request, reply) => {
+    const server = serverOr404(request, reply); if (!server) return
+    try {
+      return ok(await serverUsage.usageFor(server))
+    } catch (err) { return fail(reply, err, 'Live usage is not available right now.', 503) }
+  })
+
+  // ── web console ──────────────────────────────────────────────────────
+  consoleRoutes(app, {
+    requireSession, serverOr404, fail, ok, note, bySession: consoleRoutes.bySession,
+    ownedServer: svc.ownedServer, sessionActive: accounts.sessionActive
   })
 
   // ── power (U3) ───────────────────────────────────────────────────────
@@ -446,9 +464,25 @@ module.exports = async function panelRoutes (app) {
     try { return ok(svc.ticketView(tickets.reply(t.ticketId, 'user', request.body.body))) } catch (err) { return fail(reply, err, 'The reply could not be sent.') }
   })
 
+  // The owner lets support open a terminal on this ticket's server, or stops it.
+  app.post('/api/panel/tickets/:ticketId/access', limited(20, {
+    schema: { body: { type: 'object', required: ['allow'], properties: { allow: { type: 'boolean' } } } }
+  }), async (request, reply) => {
+    const t = ownTicket(request, reply); if (!t) return
+    if (request.body.allow && !svc.ownedServer(request.account, t.uuid)) return notFound(reply)
+    try {
+      const updated = tickets.allowAccess(t.ticketId, request.body.allow)
+      note(request, request.body.allow ? 'support.access_allowed' : 'support.access_removed', t.uuid, { ticketId: t.ticketId })
+      webConsole.sweep() // an open support terminal closes at once
+      return ok(svc.ticketView(updated))
+    } catch (err) { return fail(reply, err, 'That could not be changed.') }
+  })
+
   app.post('/api/panel/tickets/:ticketId/close', guard, async (request, reply) => {
     const t = ownTicket(request, reply); if (!t) return
-    return ok(svc.ticketView(tickets.setStatus(t.ticketId, 'closed')))
+    const closed = tickets.setStatus(t.ticketId, 'closed')
+    webConsole.sweep()
+    return ok(svc.ticketView(closed))
   })
 
   app.get('/api/panel/help', guard, async () => ok({

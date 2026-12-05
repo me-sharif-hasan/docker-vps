@@ -22,7 +22,7 @@ export default function Plans() {
           ...FIELDS.map(([k]) => (
             <input key={k} className={`${inputCls} w-24`} value={edit[p.planId]?.[k] ?? p[k] ?? ''} onChange={(e) => setEdit({ ...edit, [p.planId]: { ...edit[p.planId], [k]: num(e.target.value) } })} />
           )),
-          <span key="a" className="flex gap-1">
+          <span key="a" className="flex gap-2">
             <Btn disabled={!edit[p.planId]} onClick={() => act.run(async () => { await api.updatePlan(p.planId, edit[p.planId]); setEdit({ ...edit, [p.planId]: undefined }); setMsg(`Saved ${p.planId}`) })}>Save</Btn>
             <ConfirmButton label="Delete" onConfirm={() => act.run(() => api.removePlan(p.planId))} />
           </span>])} />

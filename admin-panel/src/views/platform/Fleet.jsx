@@ -17,7 +17,7 @@ export default function Fleet() {
             s.uuid.slice(0, 8), s.hostName || 'Master', s.accountId ? s.accountId.slice(0, 8) : '-', <StatusPill key="st" status={s.state} />,
             s.limits ? `${s.limits.memoryMb} MB / ${s.limits.disk}` : 'built-in',
             when(s.lastBackupAt), s.lastBackupError ? `FAILING: ${s.lastBackupError}` : s.backupCheck ? (s.backupCheck.ok ? 'verified readable' : 'verify failed') : '-',
-            <span key="a" className="flex flex-wrap gap-1">
+            <span key="a" className="flex flex-wrap gap-2">
               {s.state === 'suspended'
                 ? <Btn kind="ghost" onClick={() => act.run(() => api.fleetAction(s.uuid, 'unsuspend'))}>Unsuspend</Btn>
                 : <ConfirmButton label="Suspend" onConfirm={() => act.run(() => api.fleetAction(s.uuid, 'suspend'))} />}

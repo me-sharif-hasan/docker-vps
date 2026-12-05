@@ -24,6 +24,7 @@ const audit = require('../lib/platform/audit')
 const outbound = require('../lib/platform/outbound')
 const health = require('../lib/platform/health')
 const svc = require('../lib/platform/service')
+const supportRoutes = require('./admin-support-routes')
 
 // Platform admin API: /api/admin/* routes added for the App Server product.
 // Roles: viewer (read) < support < owner. Every change is audited under the
@@ -355,22 +356,6 @@ module.exports = async function adminPlatformRoutes (app) {
   })
   app.get('/api/admin/audit/verify', viewer, async () => ok(audit.verifyChain()))
 
-  // ── tickets (A1) ─────────────────────────────────────────────────────
-  app.get('/api/admin/tickets', viewer, async (request) => ok(tickets.all(request.query.status || null).map(t => ({ ...svc.ticketSummary(t), accountId: t.accountId }))))
-  app.get('/api/admin/tickets/:ticketId', viewer, async (request, reply) => {
-    const t = tickets.get(request.params.ticketId)
-    if (!t) return reply.code(404).send({ success: false, error: 'Ticket not found' })
-    return ok({ ...svc.ticketView(t), accountId: t.accountId })
-  })
-  app.post('/api/admin/tickets/:ticketId/reply', support, async (request, reply) => {
-    try {
-      const t = tickets.reply(request.params.ticketId, 'admin', request.body && request.body.body, request.admin.username)
-      note(request, 'ticket.reply', t.ticketId)
-      notifications.add(t.accountId, { type: 'ticket_reply', title: 'Support replied to your ticket', body: t.subject, dedupeKey: `tr-${t.ticketId}-${t.messages.length}` })
-      return ok(svc.ticketView(t))
-    } catch (err) { return bad(reply, err) }
-  })
-  app.post('/api/admin/tickets/:ticketId/status', support, async (request, reply) => {
-    try { const t = tickets.setStatus(request.params.ticketId, request.body && request.body.status); note(request, 'ticket.status', t.ticketId, { status: t.status }); return ok(svc.ticketView(t)) } catch (err) { return bad(reply, err) }
-  })
+  // ── support desk (A1) ────────────────────────────────────────────────
+  supportRoutes(app, { viewer, support, ok, bad, note })
 }

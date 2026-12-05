@@ -16,7 +16,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request (path, { method = 'GET', body, auth = true } = {}) {
+export async function request (path, { method = 'GET', body, auth = true } = {}) {
   // Content-Type only when there is a body (see admin-panel/src/api/client.js).
   const hasBody = body !== undefined
   const headers = hasBody ? { 'Content-Type': 'application/json' } : {}
@@ -51,6 +51,8 @@ export const api = {
   me: () => request('/api/panel/me'),
   server: (uuid) => request(s(uuid)),
   power: (uuid, action, confirm) => request(`${s(uuid)}/power`, { method: 'POST', body: { action, confirm } }),
+
+  usage: (uuid) => request(`${s(uuid)}/usage`),
 
   rotateKey: (uuid, confirm) => request(`${s(uuid)}/rotate-key`, { method: 'POST', body: { confirm } }),
 
@@ -89,6 +91,7 @@ export const api = {
   ticket: (id) => request(`/api/panel/tickets/${id}`),
   openTicket: (subject, body, uuid) => request('/api/panel/tickets', { method: 'POST', body: { subject, body, uuid: uuid || null } }),
   replyTicket: (id, body) => request(`/api/panel/tickets/${id}/reply`, { method: 'POST', body: { body } }),
+  ticketAccess: (id, allow) => request(`/api/panel/tickets/${id}/access`, { method: 'POST', body: { allow } }),
   closeTicket: (id) => request(`/api/panel/tickets/${id}/close`, { method: 'POST' }),
 
   // account

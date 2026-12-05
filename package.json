@@ -19,6 +19,7 @@
     "geoip-lite": "^1.4.10",
     "google-auth-library": "^10.6.2",
     "jsonwebtoken": "^9.0.3",
-    "pino-pretty": "^13.0.0"
+    "pino-pretty": "^13.0.0",
+    "ssh2": "^1.17.0"
   }
 }

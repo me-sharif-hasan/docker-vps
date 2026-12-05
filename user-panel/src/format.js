@@ -17,15 +17,29 @@ export function fmtBytes (n) {
 
 export const fmtDate = (ms) => (ms ? new Date(ms).toLocaleString() : '-')
 
-export function statusClass (status) {
-  if (['running', 'verified', 'live', 'active', 'ready', 'approved', 'ok'].includes(status)) return 'bg-green-100 text-green-700'
-  if (['stopped', 'pending', 'draft', 'requested', 'off', 'misrouted', 'open'].includes(status)) return 'bg-amber-100 text-amber-700'
-  return 'bg-red-100 text-red-700'
+export function statusTone (status) {
+  if (['running', 'verified', 'live', 'active', 'ready', 'approved', 'ok'].includes(status)) return 'good'
+  if (['stopped', 'pending', 'draft', 'requested', 'off', 'misrouted', 'open'].includes(status)) return 'warn'
+  return 'bad'
 }
+
+export function fmtAgo (ms, now = Date.now()) {
+  if (!ms) return 'never'
+  const s = Math.max(0, Math.round((now - ms) / 1000))
+  if (s < 60) return 'just now'
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`
+  return `${Math.floor(s / 86400)}d ago`
+}
+
+export const serverName = (s) => (s.kind === 'server' ? (s.name || 'App Server') : 'Free lab')
+
+export const sshCommand = (s, keyFile = '<your-key-file>') => `ssh -i ${keyFile} -p ${s.sshPort} ${s.user}@${s.host}`
 
 // Plain-language labels for audit entries (no internal names).
 const LABELS = {
   signin: 'Signed in', signout: 'Signed out',
+  'console.open': 'Opened the web console', 'console.close': 'Closed the web console',
   'server.start': 'Started the server', 'server.stop': 'Stopped the server', 'server.restart': 'Restarted the server',
   'server.reinstall': 'Reinstalled the server', 'server.end': 'Ended a free lab',
   'backup.create': 'Made a backup', 'backup.restore': 'Restored a backup', 'backup.download': 'Downloaded a backup',
@@ -34,6 +48,10 @@ const LABELS = {
   'domain.add': 'Added a domain', 'domain.check': 'Checked a domain', 'domain.remove': 'Removed a domain',
   'key.add': 'Added an SSH key', 'key.rotate': 'Replaced the server access key', 'key.remove': 'Removed an SSH key',
   'ticket.open': 'Opened a support ticket',
+  'support.access_allowed': 'Allowed support to open a terminal', 'support.access_removed': 'Removed support terminal access',
+  'support.start': 'Support started your server', 'support.restart': 'Support restarted your server', 'support.stop': 'Support stopped your server',
+  'support.repair-keys': 'Support repaired your SSH keys', 'support.backup': 'Support made a backup',
+  'support.console_opened': 'Support opened a terminal on your server', 'support.console_closed': 'Support closed the terminal',
   'session.revoke': 'Signed out a device', 'session.revoke_others': 'Signed out other devices',
   'email.link_requested': 'Asked to link an email', 'email.linked': 'Linked an email',
   '2fa.enabled': 'Turned on two-factor sign-in', '2fa.disabled': 'Turned off two-factor sign-in',

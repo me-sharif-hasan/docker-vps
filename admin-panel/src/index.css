@@ -5,3 +5,174 @@
 html, body, #root {
   height: 100%;
 }
+
+body {
+  font-family: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.dark body {
+  color-scheme: dark;
+}
+
+/* Soft colour behind everything, so the glass surfaces have something to show. */
+.dark body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(42rem 28rem at 4% -4%, rgba(56, 104, 220, 0.24), transparent 70%),
+    radial-gradient(34rem 24rem at 96% 0%, rgba(242, 193, 91, 0.12), transparent 70%),
+    radial-gradient(40rem 30rem at 62% 108%, rgba(32, 178, 170, 0.12), transparent 70%);
+}
+
+#root {
+  position: relative;
+}
+
+@layer components {
+  .card {
+    @apply relative flex flex-col rounded-2xl border border-gray-200 bg-white shadow-sm;
+  }
+  .dark .card {
+    border-color: rgba(255, 255, 255, 0.09);
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.025));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 24px 48px -32px rgba(0, 0, 0, 0.9);
+    color: #fff;
+  }
+  /* The blur sits on its own layer so tooltips and menus are not trapped. */
+  .dark .card::before,
+  .dark .glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    backdrop-filter: blur(18px) saturate(140%);
+  }
+  .card:hover, .card:focus-within {
+    z-index: 5;
+  }
+  .glass {
+    @apply border-gray-200 bg-white;
+  }
+  .dark .glass {
+    border-color: rgba(255, 255, 255, 0.09);
+    background: rgba(12, 17, 28, 0.62);
+  }
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border font-semibold;
+    min-height: 2.375rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.8125rem;
+    line-height: 1.25rem;
+    transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+  }
+  .btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  .btn:focus-visible {
+    outline: 2px solid #f2c15b;
+    outline-offset: 2px;
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+  .btn-primary {
+    border-color: rgba(255, 220, 143, 0.7);
+    background: linear-gradient(180deg, #ffd980, #edb94a);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 10px 22px -12px rgba(242, 193, 91, 0.75);
+    color: #1a1306;
+  }
+  .btn-ghost {
+    @apply border-gray-200 bg-white text-navy-700;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    @apply border-gray-400;
+  }
+  .dark .btn-ghost {
+    border-color: rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.065);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    color: #e9eef6;
+  }
+  .dark .btn-ghost:hover:not(:disabled) {
+    border-color: rgba(255, 255, 255, 0.3);
+    background: rgba(255, 255, 255, 0.11);
+  }
+  .btn-danger {
+    @apply border-red-100 bg-red-50 text-red-600;
+  }
+  .dark .btn-danger {
+    border-color: rgba(248, 113, 113, 0.32);
+    background: rgba(248, 113, 113, 0.1);
+    color: #fca5a5;
+  }
+  .dark .btn-danger:hover:not(:disabled) {
+    background: rgba(248, 113, 113, 0.18);
+  }
+  .btn-armed, .dark .btn-armed, .dark .btn-armed:hover:not(:disabled) {
+    border-color: #f87171;
+    background: #dc2626;
+    color: #fff;
+  }
+  /* Buttons side by side in a table cell keep their distance. */
+  td .btn + .btn {
+    margin-left: 0.5rem;
+  }
+  td .flex > .btn + .btn {
+    margin-left: 0;
+  }
+  .nav-item {
+    @apply flex items-center gap-3 rounded-xl border border-transparent px-3 py-2 text-sm font-medium text-gray-700 transition;
+  }
+  .nav-item:hover {
+    @apply bg-gray-100;
+  }
+  .dark .nav-item {
+    color: #a9b4c8;
+  }
+  .dark .nav-item:hover {
+    background: rgba(255, 255, 255, 0.06);
+    color: #fff;
+  }
+  .nav-item.active, .dark .nav-item.active {
+    border-color: rgba(242, 193, 91, 0.32);
+    background: linear-gradient(135deg, rgba(242, 193, 91, 0.2), rgba(242, 193, 91, 0.05));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    @apply text-navy-900;
+  }
+  .dark .nav-item.active {
+    color: #fff;
+  }
+  .nav-item.active svg {
+    color: #d99a1f;
+  }
+  .dark .nav-item.active svg {
+    color: #f2c15b;
+  }
+}
+
+/* Gold buttons carry dark text. */
+.bg-brand-500, .bg-brand-500.text-white {
+  color: #1a1306;
+}
+
+.dark tbody tr:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.dark select option {
+  background: #121927;
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .dark .card, .dark .glass { background: #121927; }
+  .dark .card::before, .dark .glass::before { backdrop-filter: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

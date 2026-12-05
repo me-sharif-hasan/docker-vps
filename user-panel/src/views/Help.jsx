@@ -1,36 +1,40 @@
 import React from 'react'
 import { Link } from 'react-router-dom'
+import { MdInfoOutline, MdMonitorHeart, MdSupportAgent, MdTerminal } from 'react-icons/md'
 import { api } from '../api/client'
 import Card from '../components/Card'
 import useLoad from '../components/useLoad'
-import { Row } from '../components/ui'
+import { Badge, Loading, PageHeader, Row } from '../components/ui'
 
 export default function Help () {
   const { data, loading } = useLoad(api.help)
   const status = useLoad(api.publicStatus)
+  const maintenance = status.data?.maintenance
   return (
-    <div className="space-y-4">
-      <Card title="Service status">
-        <p className="text-sm text-gray-700">{status.data?.maintenance ? 'In maintenance: new servers cannot be started right now. Existing servers keep running.' : 'Running normally.'}</p>
+    <div className="space-y-5">
+      <PageHeader eyebrow="Guides" title="Help" />
+
+      <Card title="Service status" icon={MdMonitorHeart} actions={status.data && <Badge status={maintenance ? 'pending' : 'ok'}>{maintenance ? 'Maintenance' : 'Operational'}</Badge>}>
+        <p className="text-sm text-muted">{maintenance ? 'In maintenance: new servers cannot be started right now. Existing servers keep running.' : 'Running normally.'}</p>
       </Card>
 
-      <Card title="Plans and limits" hint={data && !data.capabilities.planLimitsApplied ? 'Existing servers keep the limits shown on their own page until they are recreated.' : undefined}>
-        {loading && <p className="text-gray-700 text-sm">Loading…</p>}
+      {loading && <Loading />}
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         {(data?.plans || []).map((p) => (
-          <div key={p.planId} className="mb-4 last:mb-0">
-            <p className="font-bold text-navy-700 text-sm mb-1">{p.name}</p>
+          <Card key={p.planId} title={p.name} premium={p.kind === 'server'}
+            hint={data && !data.capabilities.planLimitsApplied ? 'Existing servers keep the limits shown on their own page until they are recreated.' : undefined}>
             <Row label="Memory">{p.memoryMb} MB</Row>
             <Row label="CPU">{p.cpuCores} core</Row>
             <Row label="Disk">{p.diskGb} GB</Row>
             <Row label="Forwarded ports">{p.maxPorts}</Row>
             <Row label="Backups kept">{p.backupRetention}</Row>
             <Row label="Monthly traffic">{p.bandwidthGb ? `${p.bandwidthGb} GB` : 'No limit set yet'}</Row>
-          </div>
+          </Card>
         ))}
-      </Card>
+      </div>
 
-      <Card title="What to expect">
-        <ul className="text-gray-700 text-sm list-disc pl-5 space-y-1">
+      <Card title="What to expect" icon={MdInfoOutline}>
+        <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted">
           <li>Servers are shared. You do not get a dedicated machine, and you cannot load kernel modules or run nested virtual machines.</li>
           <li>Outgoing mail and some other traffic are blocked on every server.</li>
           <li>Free labs are temporary and are removed when their time is up. Only paid App Servers are backed up.</li>
@@ -39,15 +43,14 @@ export default function Help () {
         </ul>
       </Card>
 
-      <Card title="Connecting">
-        <p className="text-gray-700 text-sm">
-          The ServerKit app is the easiest way to connect. For your own SSH client, your server page shows the address, port and user; the private key stays in the app, or add your own public key under SSH keys.
-        </p>
-      </Card>
-
-      <Card title="Need help?">
-        <p className="text-gray-700 text-sm">Open a <Link className="underline text-brand-500" to="/support">support ticket</Link>. To report abuse by a site hosted here, use <Link className="underline text-brand-500" to="/report">Report abuse</Link>.</p>
-      </Card>
+      <div className="grid gap-5 md:grid-cols-2">
+        <Card title="Connecting" icon={MdTerminal}>
+          <p className="text-sm text-muted">Open the Console tab on your server to use a terminal right here, with no key. For your own SSH client, <Link className="link" to="/keys">generate or add a key</Link>, then copy the command from your server page.</p>
+        </Card>
+        <Card title="Need help?" icon={MdSupportAgent}>
+          <p className="text-sm text-muted">Open a <Link className="link" to="/support">support ticket</Link>. To report abuse by a site hosted here, use <Link className="link" to="/report">Report abuse</Link>.</p>
+        </Card>
+      </div>
     </div>
   )
 }

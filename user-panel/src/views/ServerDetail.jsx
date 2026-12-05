@@ -1,46 +1,90 @@
-import React, { useCallback, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import React, { Suspense, lazy, useCallback } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { MdArrowBack, MdBackup, MdDashboard, MdLanguage, MdPlayArrow, MdRestartAlt, MdSettings, MdSettingsEthernet, MdStop, MdTerminal } from 'react-icons/md'
 import { api } from '../api/client'
 import useLoad from '../components/useLoad'
-import { Notice } from '../components/ui'
+import { Badge, Button, Loading, Notice, useAction } from '../components/ui'
 import OverviewTab from '../components/server/OverviewTab'
 import BackupsTab from '../components/server/BackupsTab'
 import NetworkTab from '../components/server/NetworkTab'
 import DomainsTab from '../components/server/DomainsTab'
+import SettingsTab from '../components/server/SettingsTab'
+import { fmtRemaining, serverName } from '../format'
 
-const TABS = [['overview', 'Overview'], ['backups', 'Backups'], ['network', 'Ports and access'], ['domains', 'Domains']]
+// The terminal library is only fetched when someone opens a console.
+const ConsoleTab = lazy(() => import('../components/server/ConsoleTab'))
+
+const TABS = [
+  ['overview', 'Overview', MdDashboard], ['console', 'Console', MdTerminal], ['backups', 'Backups', MdBackup], ['network', 'Ports and access', MdSettingsEthernet],
+  ['domains', 'Domains', MdLanguage], ['settings', 'Settings', MdSettings]
+]
+
+function Power ({ s, reload }) {
+  const power = useAction()
+  const act = (action) => power.run(async () => { await api.power(s.uuid, action); await reload() })
+  const running = s.status === 'running'
+  return (
+    <div>
+      <div className="flex flex-wrap gap-2">
+        <Button variant="ghost" icon={MdPlayArrow} disabled={power.busy || running || s.status === 'suspended'} onClick={() => act('start')}>Start</Button>
+        <Button variant="ghost" icon={MdRestartAlt} disabled={power.busy || !running} onClick={() => act('restart')}>Restart</Button>
+        <Button variant="ghost" icon={MdStop} disabled={power.busy || !running} onClick={() => act('stop')}>Stop</Button>
+      </div>
+      <p className="mt-2 text-xs text-muted" role="status">{power.busy ? 'Working… starting can take a minute.' : 'Stopping saves your files first.'}</p>
+      {power.error && <p className="mt-1 text-sm text-rose" role="alert">{power.error}</p>}
+    </div>
+  )
+}
 
 export default function ServerDetail () {
   const { uuid } = useParams()
   const load = useCallback(() => api.server(uuid), [uuid])
   const { data: s, error, loading, reload } = useLoad(load, { pollMs: 10000 })
-  const [tab, setTab] = useState('overview')
+  const [params, setParams] = useSearchParams()
 
-  if (loading) return <p className="text-gray-700">Loading…</p>
-  if (error) return <p className="text-red-600" role="alert">{error} <Link className="underline" to="/">Back</Link></p>
+  if (loading) return <Loading />
+  if (!s) return <Notice kind="error">{error} <Link className="link" to="/">Back</Link></Notice>
 
   const saved = s.kind === 'server'
+  const wanted = params.get('tab')
+  const tabs = saved ? TABS : TABS.slice(0, 2) // a free lab has an overview and a console
+  const tab = tabs.some(([id]) => id === wanted) ? wanted : 'overview'
   return (
-    <div className="space-y-4">
-      <Link to="/" className="text-sm text-brand-500">← Servers</Link>
+    <div className="space-y-5">
+      <Link to="/" className="inline-flex items-center gap-1 text-sm text-muted hover:text-text"><MdArrowBack className="h-4 w-4" aria-hidden="true" />Overview</Link>
 
-      {!saved && (
-        <Notice>This is a free lab: it is temporary and has no backups, extra ports or domains. A paid App Server keeps your files and adds those.</Notice>
-      )}
+      <header className={`${saved ? 'panel-premium' : 'panel'} flex flex-wrap items-center gap-4 p-5 sm:p-6`}>
+        <div className="min-w-0 flex-1">
+          <p className="eyebrow">{saved ? 'Always-on App Server' : 'Temporary free lab'}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-3">
+            <h1 className="truncate text-2xl font-bold tracking-tight sm:text-3xl">{serverName(s)}</h1>
+            <Badge status={s.status} />
+          </div>
+          <p className="mt-1 break-all font-mono text-xs text-muted">{s.host}:{s.sshPort}{s.timeRemainingSeconds != null && ` · ${fmtRemaining(s.timeRemainingSeconds)} left`}</p>
+        </div>
+        {saved && <Power s={s} reload={reload} />}
+      </header>
 
-      {saved && (
-        <div role="tablist" className="flex gap-1 flex-wrap">
-          {TABS.map(([id, label]) => (
-            <button key={id} role="tab" aria-selected={tab === id} onClick={() => setTab(id)}
-              className={`px-3 py-2 rounded-lg text-sm font-medium ${tab === id ? 'bg-navy-700 text-white' : 'bg-white text-gray-700'}`}>{label}</button>
+      {error && <Notice kind="warn">Could not refresh: {error}</Notice>}
+      {s.status === 'suspended' && <Notice kind="error">This server is suspended. Your data is kept. <Link className="link" to="/support/new">Open a support ticket</Link> to find out why.</Notice>}
+      {s.lastBackupError && <Notice kind="error">The last backup failed. We will try again; contact support if it keeps failing.</Notice>}
+      {!saved && <Notice>This is a free lab: it is temporary and has no backups, extra ports or domains. A paid App Server keeps your files and adds those.</Notice>}
+
+      <div role="tablist" className="panel no-scrollbar flex gap-1 overflow-x-auto p-1.5">
+          {tabs.map(([id, label, Icon]) => (
+            <button key={id} role="tab" aria-selected={tab === id} onClick={() => setParams(id === 'overview' ? {} : { tab: id }, { replace: true })}
+              className={`flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition ${tab === id ? 'glass-active' : 'glass-hover text-muted'}`}>
+              <Icon className="nav-icon h-4 w-4" aria-hidden="true" />{label}
+            </button>
           ))}
         </div>
-      )}
 
-      {(!saved || tab === 'overview') && <OverviewTab s={s} reload={reload} />}
-      {saved && tab === 'backups' && <BackupsTab s={s} />}
-      {saved && tab === 'network' && <NetworkTab s={s} reload={reload} />}
-      {saved && tab === 'domains' && <DomainsTab s={s} reload={reload} />}
+      {tab === 'overview' && <OverviewTab s={s} />}
+      {tab === 'console' && <Suspense fallback={<Loading />}><ConsoleTab s={s} /></Suspense>}
+      {tab === 'backups' && <BackupsTab s={s} />}
+      {tab === 'network' && <NetworkTab s={s} reload={reload} />}
+      {tab === 'domains' && <DomainsTab s={s} reload={reload} />}
+      {tab === 'settings' && <SettingsTab s={s} />}
     </div>
   )
 }

@@ -2,6 +2,92 @@
 @tailwind components;
 @tailwind utilities;
 
-html, body, #root {
-  height: 100%;
+@layer base {
+  html, body, #root { min-height: 100%; }
+  html { color-scheme: dark; }
+  body {
+    @apply bg-ink text-text font-sans antialiased;
+  }
+  /* Soft colour behind everything: glass needs something to frost. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(620px 460px at 88% 4%, rgba(242, 193, 91, 0.22), transparent 65%),
+      radial-gradient(640px 520px at 6% 12%, rgba(57, 135, 229, 0.26), transparent 65%),
+      radial-gradient(700px 520px at 62% 96%, rgba(120, 94, 240, 0.20), transparent 65%),
+      radial-gradient(420px 360px at 24% 82%, rgba(52, 211, 153, 0.12), transparent 65%);
+  }
+  :focus-visible { outline: 2px solid #f2c15b; outline-offset: 2px; }
+  select option { @apply bg-raised text-text; }
+  @media (prefers-reduced-transparency: reduce) { .panel::before, .glass-bar, .glass-pop { backdrop-filter: none; } }
+}
+
+@layer components {
+  .panel, .panel-premium {
+    @apply rounded-2xl border;
+    position: relative;
+    z-index: 0;
+    border-color: rgba(255, 255, 255, 0.10);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.075), rgba(255, 255, 255, 0.022) 55%, rgba(255, 255, 255, 0.04));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 24px 48px -28px rgba(0, 0, 0, 0.85);
+  }
+  .panel::before, .panel-premium::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    backdrop-filter: blur(22px) saturate(150%);
+    -webkit-backdrop-filter: blur(22px) saturate(150%);
+  }
+  /* Lift the card in use so its tooltips are not covered by the next one. */
+  .panel:hover, .panel:focus-within, .panel-premium:hover, .panel-premium:focus-within { z-index: 10; }
+  .panel-premium {
+    border-color: rgba(242, 193, 91, 0.34);
+    background: linear-gradient(135deg, rgba(242, 193, 91, 0.17), rgba(255, 255, 255, 0.03) 48%, rgba(120, 94, 240, 0.08));
+  }
+  .glass-bar {
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+  }
+  /* Floating layers are more opaque: they must stay readable over anything. */
+  .glass-pop {
+    @apply rounded-xl border;
+    border-color: rgba(255, 255, 255, 0.16);
+    background: rgba(22, 29, 44, 0.84);
+    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 24px 48px -20px rgba(0, 0, 0, 0.9);
+  }
+  /* The highlighted menu item, tab or search result. */
+  .glass-active {
+    @apply text-text;
+    background: linear-gradient(135deg, rgba(242, 193, 91, 0.26), rgba(255, 255, 255, 0.07) 60%, rgba(120, 94, 240, 0.14));
+    box-shadow: inset 0 0 0 1px rgba(242, 193, 91, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 10px 26px -12px rgba(242, 193, 91, 0.65);
+    backdrop-filter: blur(14px) saturate(180%);
+    -webkit-backdrop-filter: blur(14px) saturate(180%);
+  }
+  .glass-active .nav-icon { @apply text-gold; }
+  .glass-hover:hover {
+    @apply text-text;
+    background: rgba(255, 255, 255, 0.07);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  }
+  .input {
+    @apply w-full rounded-lg border border-line bg-black/30 px-3 py-2 text-sm text-text transition-colors;
+  }
+  .input::placeholder { @apply text-faint; }
+  .input:focus { @apply border-gold outline-none; }
+  .eyebrow { @apply text-[11px] font-semibold uppercase tracking-[0.14em] text-faint; }
+  .no-scrollbar { scrollbar-width: none; }
+  .link { @apply text-gold underline-offset-4 hover:underline; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
 }

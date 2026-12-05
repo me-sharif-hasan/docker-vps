@@ -28,11 +28,11 @@ export default function GoogleButton ({ clientId, onToken }) {
     loadScript().then(() => {
       if (!live || !host.current) return
       window.google.accounts.id.initialize({ client_id: clientId, callback: (r) => handler.current(r.credential) })
-      window.google.accounts.id.renderButton(host.current, { theme: 'outline', size: 'large', text: 'signin_with', width: 320 })
+      window.google.accounts.id.renderButton(host.current, { theme: 'filled_black', size: 'large', text: 'signin_with', width: 320 })
     }).catch(() => live && setFailed(true))
     return () => { live = false }
   }, [clientId])
 
-  if (failed) return <p className="text-gray-700 text-sm">Google sign-in could not load. Use your email and password.</p>
+  if (failed) return <p className="text-muted text-sm">Google sign-in could not load. Use your email and password.</p>
   return <div ref={host} className="flex justify-center min-h-[44px]" />
 }

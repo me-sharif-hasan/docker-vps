@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { MdFlag } from 'react-icons/md'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import Card from '../components/Card'
@@ -18,8 +19,8 @@ export default function ReportAbuse () {
   }
 
   return (
-    <div className="min-h-full flex items-center justify-center p-4">
-      <Card className="w-full max-w-lg" title="Report abuse">
+    <div className="min-h-screen flex items-center justify-center p-4">
+      <Card className="w-full max-w-lg" title="Report abuse" icon={MdFlag}>
         {sent ? <Notice>Thank you. We have received your report and will look into it.</Notice> : (
           <form onSubmit={submit}>
             <Field label="Site or address you are reporting"><input className={inputClass} value={target} onChange={(e) => setTarget(e.target.value)} maxLength={300} /></Field>
@@ -29,7 +30,7 @@ export default function ReportAbuse () {
             <Button disabled={busy || !target.trim() || details.trim().length < 10}>{busy ? 'Sending…' : 'Send report'}</Button>
           </form>
         )}
-        <p className="text-sm mt-4"><Link className="underline text-brand-500" to="/">Back</Link></p>
+        <p className="text-sm mt-4"><Link className="link" to="/">Back</Link></p>
       </Card>
     </div>
   )

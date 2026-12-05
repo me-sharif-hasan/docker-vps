@@ -3,16 +3,18 @@ import { MdInfoOutline } from 'react-icons/md'
 import Card from './card/Card'
 import { btnIcon } from './btnIcon'
 
-export const inputCls = 'w-full rounded-xl border border-gray-200 bg-white/0 p-2.5 text-sm text-navy-700 outline-none focus:border-brand-500 dark:border-white/10 dark:text-white'
+export const inputCls = 'w-full rounded-xl border border-gray-200 bg-white p-2.5 text-sm text-navy-700 outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20 dark:border-white/10 dark:bg-black/25 dark:text-white'
+
+// Written out in full so the stylesheet build can see each class.
+const KINDS = { primary: 'btn-primary', ghost: 'btn-ghost', danger: 'btn-danger' }
 
 // Icon + short text. The icon is picked from the label (see btnIcon.js);
 // pass icon={SomeIcon} to override or icon={false} for text only.
 export function Btn({ children, kind = 'primary', className = '', icon, ...rest }) {
-  const k = { primary: 'bg-brand-500 text-white hover:bg-brand-600', ghost: 'bg-lightPrimary text-navy-700 dark:bg-white/10 dark:text-white', danger: 'bg-red-50 text-red-600 hover:bg-red-100' }[kind]
   const Icon = icon === false ? null : (icon || btnIcon(children))
   return (
-    <button {...rest} className={`inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-bold transition disabled:opacity-50 ${k} ${className}`}>
-      {Icon && <Icon className="h-4 w-4" aria-hidden="true" />}{children}
+    <button {...rest} className={`btn ${KINDS[kind]} ${className}`}>
+      {Icon && <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />}{children}
     </button>
   )
 }
@@ -43,7 +45,8 @@ export function Panel({ title, hint, note, actions, children, extra = '' }) {
         <div className="ml-auto flex gap-2">{actions}</div>
       </div>
       {note && <p className="mb-3 text-sm text-gray-500 dark:text-gray-400">{note}</p>}
-      {children}
+      {/* A plain block, so a button is only as wide as its label. */}
+      <div>{children}</div>
     </Card>
   )
 }
