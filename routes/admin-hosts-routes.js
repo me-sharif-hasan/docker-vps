@@ -7,6 +7,7 @@ const hostsStore = require('../lib/hosts/store')
 const placement = require('../lib/hosts/placement')
 const health = require('../lib/hosts/health')
 const setup = require('../lib/hosts/setup')
+const setupScript = require('../lib/hosts/setup-script')
 const proxy = require('../lib/hosts/proxy')
 const hostExec = require('../lib/hosts/exec')
 
@@ -77,9 +78,18 @@ module.exports = async function adminHostsRoutes (app) {
     return ok({ results: r.map(x => x.status), summary: health.summary() })
   })
 
+  // The script to run once on a brand-new machine.
+  app.get('/api/admin/hosts/bootstrap', owner, async (request, reply) => {
+    try { return ok(await setup.bootstrap()) } catch (err) { return bad(reply, err) }
+  })
+
   app.post('/api/admin/hosts', owner, async (request, reply) => {
     try {
-      const h = hostsStore.add(request.body || {}, settings.oracle.tunnelPrefix)
+      const body = { ...(request.body || {}) }
+      // No key or user given: the machine was prepared with the first-boot script.
+      if (!body.sshKeyPath) body.sshKeyPath = (await setup.managedKey()).path
+      if (!body.sshUser) body.sshUser = setupScript.ADMIN_USER
+      const h = hostsStore.add(body, settings.oracle.tunnelPrefix)
       note(request, 'add', h.hostId, { address: h.address })
       return ok(hostView(h))
     } catch (err) { return bad(reply, err) }

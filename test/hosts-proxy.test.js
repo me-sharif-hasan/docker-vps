@@ -33,7 +33,7 @@ const KEYH = { 'x-admin-key': 'legacy-admin-key' }
 
 const GOOD = {
   now: '1', cpus: '4', mem_total_mb: '8000', mem_avail_mb: '5000', disk_free_pct: '60', podman: '4.9.3', image: 'ok', containers: '0',
-  lxcfs: 'active', quota: 'ok', ufw: 'active', egress_rules: '16', wg_handshake_age: '5', wg_up: 'ok', route_src: '1', route_uid: '1', egress_ip: '198.51.100.9'
+  lxcfs: 'active', quota: 'ok', ufw: 'active', egress_rules: '16', wg_handshake_age: '5', wg_up: 'ok', route_src: '1', route_uid: '1', ipv6_block: '1', egress_ip: '198.51.100.9'
 }
 const asText = (f) => Object.entries(f).map(([k, v]) => `${k}=${v}`).join('\n')
 
@@ -66,32 +66,29 @@ test('an unknown mode never reaches a shell', () => {
   assert.throws(() => scripts.networkScript({ tunnelIp: '10.200.0.10', oracle: {}, sshPort: 22, mode: 'x' }), /Unknown proxy mode/)
 })
 
-test('the tunnel keeps a "from the tunnel address" route in EVERY mode, and the uid route only when the mode file says all', () => {
+test('every mode writes its setting and keeps the "from the tunnel address" route', () => {
   for (const mode of ['all', 'free', 'open']) {
-    const s = scripts.networkScript({ tunnelIp: '10.200.0.10', oracle: { wgPublicKey: OLD_PUB, wgEndpoint: 'e:1' }, sshPort: 22, mode })
-    assert.match(s, /ip rule add from 10\.200\.0\.10\/32 lookup 100 priority 99/, mode)
-    assert.match(s, /lab\.mode 2>\/dev\/null\)" = all \]; then ip rule add uidrange \$UID_R-\$UID_R lookup 100/, mode)
-    assert.match(s, new RegExp(`echo '${mode}' > /etc/wireguard/lab.mode`), mode)
+    for (const s of [scripts.networkScript({ tunnelIp: '10.200.0.10', oracle: { wgPublicKey: OLD_PUB, wgEndpoint: 'e:1' }, sshPort: 22, mode }), scripts.egressScript({ tunnelIp: '10.200.0.10', mode })]) {
+      assert.match(s, new RegExp(`'10\\.200\\.0\\.10' '${mode}' > /etc/serverkit-labs/egress\\.env`), mode)
+    }
   }
+  const s = scripts.networkScript({ tunnelIp: '10.200.0.10', oracle: { wgPublicKey: OLD_PUB, wgEndpoint: 'e:1' }, sshPort: 22 })
+  assert.match(s, /ip rule add from "\$TUN\/32" lookup 100 priority 99/)
+  assert.match(s, /\[ "\$MODE" = all \]; then\n.*ip rule add uidrange/)
 })
 
-test('egress script: "all" adds the uid rule; "free" and "open" remove it; both persist the mode; neither touches the tunnel', () => {
-  const all = scripts.egressScript({ tunnelIp: '10.200.0.10', mode: 'all' })
-  assert.match(all, /ip rule add uidrange/); assert.match(all, /lab\.mode/)
-  for (const mode of ['free', 'open']) {
-    const s = scripts.egressScript({ tunnelIp: '10.200.0.10', mode })
-    assert.match(s, /ip rule del uidrange/); assert.ok(!/ip rule add uidrange/.test(s))
-    assert.ok(!/wg-quick|systemctl|wg set/.test(s), 'the tunnel is not restarted')
-  }
+test('changing the mode never restarts the tunnel', () => {
+  assert.ok(!/wg-quick|systemctl|wg set/.test(scripts.egressScript({ tunnelIp: '10.200.0.10', mode: 'free' })))
 })
 
 test('the new-proxy script is additive: it keeps an existing WireGuard config and key and never flushes a rule', () => {
   const s = scripts.proxyBootstrapScript({ wgInterface: 'wg0', tunnelPrefix: '10.200.0.', wgPort: 51820 })
   assert.match(s, /\[ -s \/etc\/wireguard\/wg0\.key \] \|\| wg genkey/)
   assert.match(s, /left untouched/)
-  assert.ok(!/ -F|--flush| -X |ufw --force enable|iptables -D /.test(s))
+  assert.ok(!/ -F|--flush| -X |ufw --force enable/.test(s))
   assert.match(s, /PROXY_PUB=/); assert.match(s, /PROXY_PORT=/)
-  assert.match(s, /-C INPUT -p udp --dport "\$LISTEN" -j ACCEPT/)
+  assert.match(s, /top INPUT -p udp --dport \$LISTEN -j ACCEPT/)
+  assert.match(s, /systemctl enable serverkit-proxy-rules\.service/)
 })
 
 // ── health per mode ──────────────────────────────────────────────────────────
@@ -153,7 +150,7 @@ test('confirmed: every extra host gets the egress script over ssh, the master ge
   const egress = calls.filter(c => c.kind === 'spawn' && c.stdin.includes('step egress-mode'))
   assert.equal(egress.length, 2)
   assert.deepEqual(egress.map(c => c.args.at(-2)).sort(), ['ops@203.0.113.101', 'ops@203.0.113.102'])
-  assert.ok(egress.every(c => c.cmd === 'ssh' && /ip rule del uidrange/.test(c.stdin)))
+  assert.ok(egress.every(c => c.cmd === 'ssh' && /' 'open' > \/etc\/serverkit-labs\/egress\.env|' 'free' > \/etc\/serverkit-labs\/egress\.env/.test(c.stdin)))
   assert.equal(hostsStore.get(a.hostId).egressMode, 'open'); assert.equal(hostsStore.get(b.hostId).egressMode, 'open')
 })
 

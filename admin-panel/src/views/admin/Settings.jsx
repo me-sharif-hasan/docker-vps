@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import Card from '../../components/card/Card'
 import ListEditor from '../../components/ListEditor'
+import MyIp from '../../components/MyIp'
 import usePolling from '../../hooks/usePolling'
 import { api } from '../../api/client'
 
@@ -116,6 +117,8 @@ export default function Settings() {
           <Toggle checked={!!settings?.skipDebugPackages} onChange={toggleSkipDebug} disabled={!settings} />
         </div>
       </Card>
+
+      <MyIp onChanged={() => { refreshSettings(); refreshWhitelist() }} />
 
       <Card extra="p-5">
         <h4 className="mb-1 text-lg font-bold text-navy-700 dark:text-white">Debug IP whitelist</h4>

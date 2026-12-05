@@ -72,16 +72,18 @@ async function provisionContainer(uuid, deviceId, ip, { temporary = false } = {}
   require('./lib/platform/gates').assertAcceptingNew(settings, 'lab')
 
   // Where this lab runs. With hosts switched off this is always the master.
-  const host = placement.pickHost()
+  const host = placement.pickHost(Date.now(), { lab: true })
 
-  // The long-standing cap applies to labs on the master; other hosts are
-  // limited by their own capacity (checked by placement).
-  const localLabs = [...sessions.values()].filter(x => placement.idOf(x) === 'local').length
-  if (hostExec.isLocal(host) && localLabs >= MAX_CONCURRENT) {
+  // The long-standing cap on the master's labs, unless the admin set the
+  // master's capacity (which placement enforces instead).
+  if (hostExec.isLocal(host) && placement.masterLabsFull()) {
     throw new Error('Maximum concurrent sessions reached. Try again later.')
   }
 
-  return hostExec.runOn(host, () => provisionEphemeralOnHost(host, uuid, deviceId, ip, entitlement, temporary))
+  const release = placement.reserve(host)
+  try {
+    return await hostExec.runOn(host, () => provisionEphemeralOnHost(host, uuid, deviceId, ip, entitlement, temporary))
+  } finally { release() }
 }
 
 async function provisionEphemeralOnHost(host, uuid, deviceId, ip, entitlement, temporary) {
@@ -166,8 +168,8 @@ async function destroyOrphanedByUuid(uuid) {
     try {
       return await hostExec.runOn(host, () => destroyOrphanedOnThisHost(uuid))
     } catch (err) {
-      if (err.message !== 'Session not found') throw err
-      lastErr = err
+      if (err.hostUnreachable) lastErr = err // it may be there: keep looking, then say so
+      else if (err.message !== 'Session not found') throw err
     }
   }
   throw lastErr

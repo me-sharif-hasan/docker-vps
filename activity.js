@@ -74,6 +74,15 @@ function getSuspiciousDevices () {
   return result
 }
 
+// Where each device was last seen creating a server, for the admin's device lists.
+function getDeviceCountries () {
+  const result = {}
+  for (const e of recent) { // oldest first, so the newest wins
+    if (e.deviceId && e.country) result[e.deviceId] = { country: e.country, lastSeenAt: e.timestamp }
+  }
+  return result
+}
+
 loadExisting()
 
-module.exports = { logProvision, getRecentActivity, getSuspiciousDevices, countryForIp }
+module.exports = { logProvision, getRecentActivity, getSuspiciousDevices, getDeviceCountries, countryForIp }

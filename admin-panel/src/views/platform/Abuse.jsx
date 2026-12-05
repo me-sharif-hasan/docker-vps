@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../../api/client'
 import usePolling from '../../hooks/usePolling'
 import ConfirmButton from '../../components/ConfirmButton'
+import Device, { Country } from '../../components/Device'
 import { Btn, Panel, Rows, Err, inputCls, useDo, when } from '../../components/kit'
 
 export default function Abuse() {
@@ -30,7 +31,7 @@ export default function Abuse() {
       </Panel>
       <Panel title="Suspicious devices" hint="From provisioning-rate signals. A signal is a reason to look, not proof.">
         <Rows head={['Device', 'Seen from countries']} empty="None flagged."
-          rows={(d?.suspiciousDevices || []).map((s) => [s.deviceId, (s.countries || []).join(', ')])} />
+          rows={(d?.suspiciousDevices || []).map((s) => [<Device key="d" id={s.deviceId} />, <span key="c" className="flex gap-2">{(s.countries || []).map((c) => <Country key={c} code={c} />)}</span>])} />
       </Panel>
     </div>
   )

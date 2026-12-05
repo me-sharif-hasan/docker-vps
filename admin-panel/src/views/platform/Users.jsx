@@ -1,5 +1,6 @@
 import { useState, useCallback } from 'react'
 import { api } from '../../api/client'
+import Device from '../../components/Device'
 import usePolling from '../../hooks/usePolling'
 import StatusPill from '../../components/StatusPill'
 import { Btn, Panel, Rows, Err, Ok, inputCls, useDo, when } from '../../components/kit'
@@ -27,7 +28,7 @@ function Detail({ id, onClose }) {
           <Btn key="b" kind="ghost" onClick={() => act.run(() => api.fleetAction(s.uuid, 'backup'))}>Back up</Btn>])} />
       <h5 className="mb-1 mt-4 font-bold text-navy-700 dark:text-white">Purchases</h5>
       <Rows head={['Device', 'Kind', 'Token tail', 'Active', 'Verified']} empty="None."
-        rows={data.purchases.map((p) => [p.deviceId, p.kind, p.tokenTail, String(!!p.active), when(p.verifiedAt)])} />
+        rows={data.purchases.map((p) => [<Device key="d" id={p.deviceId} />, p.kind, p.tokenTail, String(!!p.active), when(p.verifiedAt)])} />
       <h5 className="mb-1 mt-4 font-bold text-navy-700 dark:text-white">Tickets</h5>
       <Rows head={['Subject', 'Status', 'Updated']} empty="None." rows={data.tickets.map((t) => [t.subject, t.status, when(t.updatedAt)])} />
       <h5 className="mb-1 mt-4 font-bold text-navy-700 dark:text-white">Recent activity</h5>

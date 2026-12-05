@@ -35,24 +35,44 @@ function ruleArgs (port) {
   return ['OUTPUT', '-m', 'owner', '--uid-owner', RUNNER_USER, '-p', 'tcp', '--dport', String(port), '-j', 'DROP']
 }
 
-async function ruleExists (bin, port) {
+// `-C` cannot be trusted: ip6tables-legacy 1.8.9 (Debian 12) answers "exists"
+// for any port once a single similar rule is there. Read the chain and match.
+async function readChain (bin) {
+  const { stdout } = await hostExec.sudo([bin, '-S', 'OUTPUT'])
+  return String(stdout)
+}
+
+// `-S` prints the owner as a numeric uid.
+async function runnerOwners () {
   try {
-    await hostExec.sudo([bin, '-C', ...ruleArgs(port)])
-    return true
-  } catch {
-    return false
-  }
+    const { stdout } = await hostExec.run(['id', '-u', RUNNER_USER])
+    const uid = String(stdout).trim()
+    if (/^\d+$/.test(uid)) return [RUNNER_USER, uid]
+  } catch { /* match by name only */ }
+  return [RUNNER_USER]
+}
+
+function hasRule (chain, owners, port) {
+  const rule = new RegExp(`--uid-owner (${owners.join('|')}) .*--dport ${port} -j DROP[ \\t]*$`, 'm')
+  return rule.test(chain)
 }
 
 // Idempotent: safe to call on every startup/reconcile tick without piling
 // up duplicate rules.
 async function ensureEgressBlockRules () {
+  const owners = await runnerOwners()
   for (const bin of IPTABLES_BINS) {
+    let chain
+    try {
+      chain = await readChain(bin)
+    } catch (err) {
+      console.error(`Egress block rules: cannot read ${bin}:`, err.message)
+      continue // appending blind would pile up duplicates
+    }
     for (const port of ABUSE_PORTS) {
+      if (hasRule(chain, owners, port)) continue
       try {
-        if (!(await ruleExists(bin, port))) {
-          await hostExec.sudo([bin, '-A', ...ruleArgs(port)])
-        }
+        await hostExec.sudo([bin, '-A', ...ruleArgs(port)])
       } catch (err) {
         console.error(`Egress block rule failed for ${bin} port ${port}:`, err.message)
       }
@@ -65,13 +85,13 @@ async function ensureEgressBlockRules () {
 // so a failed `sudo` or a missing v4/v6 rule is visible instead of silently
 // leaving the host unprotected.
 async function getEgressFirewallStatus () {
-  const ports = await Promise.all(
-    ABUSE_PORTS.map(async port => {
-      const v4 = await ruleExists('iptables-legacy', port)
-      const v6 = await ruleExists('ip6tables-legacy', port)
-      return { port, blocked: v4 && v6, v4, v6 }
-    })
-  )
+  const owners = await runnerOwners()
+  const [chain4, chain6] = await Promise.all(IPTABLES_BINS.map(bin => readChain(bin).catch(() => '')))
+  const ports = ABUSE_PORTS.map(port => {
+    const v4 = hasRule(chain4, owners, port)
+    const v6 = hasRule(chain6, owners, port)
+    return { port, blocked: v4 && v6, v4, v6 }
+  })
   return {
     runnerUser: RUNNER_USER,
     allActive: ports.every(p => p.blocked),

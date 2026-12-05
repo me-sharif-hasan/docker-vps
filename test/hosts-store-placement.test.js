@@ -48,7 +48,7 @@ test('add: validates address, user, port, key file, capacity', () => {
   assert.throws(() => hostsStore.add(conn({ maxHosts: 0 })), /whole number/)
   assert.throws(() => hostsStore.add(conn({ maxHosts: 'many' })), /whole number/)
   const loose = path.join(KEY_DIR, 'loose'); fs.writeFileSync(loose, 'x', { mode: 0o644 })
-  assert.throws(() => hostsStore.add(conn({ sshKeyPath: loose })), /readable by group/)
+  if (process.platform !== 'win32') assert.throws(() => hostsStore.add(conn({ sshKeyPath: loose })), /readable by group/)
   assert.ok(hostsStore.add(conn({ address: 'host.example.com' })))
   assert.ok(hostsStore.add(conn({ address: '2001:db8::5' })))
 })

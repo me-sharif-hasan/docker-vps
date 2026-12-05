@@ -122,25 +122,31 @@ function HostCard({ host, oracleReady, refresh }) {
 }
 
 function AddHost({ onAdded }) {
-  const [f, setF] = useState({ name: '', address: '', sshUser: '', sshPort: '22', sshKeyPath: '', maxHosts: '10', quota: true })
+  const [f, setF] = useState({ name: '', address: '', sshUser: '', sshPort: '22', sshKeyPath: '', maxHosts: '10', quota: true, diskGb: '' })
+  const [boot, setBoot] = useState(null)
   const act = useDo(onAdded)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   return (
-    <Panel title="Add a host" hint="The machine must run Debian or Ubuntu, and the SSH user needs passwordless sudo for the first setup. The private key file lives on this (master) server and is never shown or sent anywhere.">
+    <Panel title="Add a host" hint="Any new Debian or Ubuntu VPS. 1: run the first-boot script on it. 2: add its address below. 3: trust its fingerprint and press Setup Hosting.">
       <Err>{act.error}</Err>
+      <div className="mb-3">
+        <Btn kind="ghost" disabled={act.busy} onClick={() => act.run(async () => setBoot(await api.hostBootstrap()))}>Show first-boot script</Btn>
+        {boot && <div className="mt-2"><p className="mb-1 text-sm text-gray-500">Paste into a root shell on the new machine, or into the provider's "user data" box when creating it. It holds only a public key.</p><CodeLine>{boot.script}</CodeLine></div>}
+      </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
         <input className={inputCls} placeholder="name" value={f.name} onChange={set('name')} />
         <input className={inputCls} placeholder="IP address or host name" value={f.address} onChange={set('address')} />
-        <input className={inputCls} placeholder="SSH user" value={f.sshUser} onChange={set('sshUser')} />
+        <input className={inputCls} placeholder="SSH user (empty = skadmin)" value={f.sshUser} onChange={set('sshUser')} />
         <input className={inputCls} placeholder="SSH port" inputMode="numeric" value={f.sshPort} onChange={set('sshPort')} />
-        <input className={inputCls} placeholder="private key file path on the master, e.g. /home/app/.ssh/host1" value={f.sshKeyPath} onChange={set('sshKeyPath')} />
+        <input className={inputCls} placeholder="own key file on the master (empty = automatic)" value={f.sshKeyPath} onChange={set('sshKeyPath')} />
         <input className={inputCls} placeholder="maximum servers" inputMode="numeric" value={f.maxHosts} onChange={set('maxHosts')} />
+        <input className={inputCls} placeholder="lab disk in GB (empty = automatic)" inputMode="numeric" value={f.diskGb} onChange={set('diskGb')} />
       </div>
       <label className="mt-3 flex items-center gap-2 text-sm text-navy-700 dark:text-white">
         <input type="checkbox" checked={f.quota} onChange={(e) => setF({ ...f, quota: e.target.checked })} />
-        Enforce disk limits (needs an XFS disk with project quotas mounted at /mnt/lab-storage)
+        Enforce disk limits (Setup creates the lab disk if the machine has none)
       </label>
-      <Btn className="mt-3" disabled={act.busy} onClick={() => act.run(async () => { await api.addHost({ ...f, sshPort: Number(f.sshPort), maxHosts: Number(f.maxHosts) }); setF({ ...f, name: '', address: '' }) })}>Add host</Btn>
+      <Btn className="mt-3" disabled={act.busy} onClick={() => act.run(async () => { await api.addHost({ ...f, sshPort: Number(f.sshPort), maxHosts: Number(f.maxHosts), diskGb: f.diskGb ? Number(f.diskGb) : null }); setF({ ...f, name: '', address: '' }) })}>Add host</Btn>
     </Panel>
   )
 }
@@ -204,7 +210,7 @@ export default function Hosts() {
             <span className="block text-gray-500">Off: every new server goes to the master, exactly as before, whatever hosts are added. On: the host with the fewest servers (that still has room) gets the next one.</span></span>
         </label>
         <div className="flex items-end gap-2">
-          <label className="text-sm text-gray-600 dark:text-gray-300">Master capacity (empty = no limit)
+          <label className="text-sm text-gray-600 dark:text-gray-300">Master capacity, free and paid together (empty = no limit, but at most 10 free labs)
             <input className={`${inputCls} mt-1 w-32`} inputMode="numeric" value={capEdited ? cap : (data.master.cap ?? '')} onChange={(e) => { setCapEdited(true); setCap(e.target.value.replace(/\D/g, '')) }} />
           </label>
           <Btn kind="ghost" disabled={!capEdited} onClick={() => act.run(async () => { await api.hostsSettings({ masterCapacity: cap === '' ? null : Number(cap) }); setCap(''); setCapEdited(false) })}>Save</Btn>

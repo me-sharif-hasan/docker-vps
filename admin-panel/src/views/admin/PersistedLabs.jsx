@@ -3,6 +3,7 @@ import Card from '../../components/card/Card'
 import DataTable from '../../components/table/DataTable'
 import StatusPill from '../../components/StatusPill'
 import ConfirmButton from '../../components/ConfirmButton'
+import Device from '../../components/Device'
 import usePolling from '../../hooks/usePolling'
 import { api } from '../../api/client'
 import { formatBytes } from '../../utils/format'
@@ -36,7 +37,7 @@ export default function PersistedLabs() {
   }
 
   const columns = useMemo(() => [
-    { header: 'Device', accessorKey: 'deviceId', cell: ({ getValue }) => <span className="font-mono text-xs">{getValue()}</span> },
+    { header: 'Device', accessorKey: 'deviceId', cell: ({ getValue }) => <Device id={getValue()} /> },
     { header: 'UUID', accessorKey: 'uuid', cell: ({ getValue }) => <span className="font-mono text-xs">{getValue().slice(0, 8)}...</span> },
     { header: 'State', accessorKey: 'state', cell: ({ getValue }) => <StatusPill status={getValue()} /> },
     { header: 'SSH port', accessorKey: 'sshPort' },

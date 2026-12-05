@@ -22,6 +22,7 @@ for (const m of ['../auth', '../activity', '../bandwidth-history']) {
 }
 
 const snapshotStore = require('../lib/snapshot-store')
+snapshotStore.listBackups = async () => []
 snapshotStore.uploadSnapshotStream = async (uuid, stream) => { let n = 0; for await (const c of stream) n += c.length; return { key: `lab-backups/${uuid}/1.tar`, sizeBytes: n || 5 } }
 snapshotStore.deleteObject = async () => {}
 snapshotStore.pruneBackups = async () => []
@@ -242,4 +243,119 @@ test('an outbound bind address that is not an IPv4 address is refused before any
   const calls = install({ exec: machine() })
   await assert.rejects(podmanClient.createContainer(UUID1, 'ssh-ed25519 AAAA', 32001, undefined, undefined, { outboundVia: '1.2.3.4; reboot' }), /Invalid outbound address/)
   assert.equal(calls.length, 0)
+})
+
+// ── unreachable machines, backups, capacity ──────────────────────────
+const hostExec = require('../lib/hosts/exec')
+const placement = require('../lib/hosts/placement')
+
+const savedOnSlave = (over = {}) => persistedStore.set('dev-s', {
+  deviceId: 'dev-s', uuid: UUID1, hostId: slave.hostId, state: 'running', containerId: 'c1', sshPort: 33001, projectId: 5001,
+  publicKey: 'p', privateKey: 'k', createdAt: 1, lastSeenAt: 1, ...over
+})
+const down = () => () => { throw Object.assign(new Error('Command failed: ssh'), { stderr: 'ssh: connect to host: Connection timed out' }) }
+
+test('scheduled backups ask the machine that holds the server, and export from it', async () => {
+  settings.persistedLabsEnabled = true
+  savedOnSlave()
+  const calls = install({ exec: machine(), spawn: () => ({ stdout: 'tarbytes', code: 0 }) })
+  const r = await lifecycle.backupSweep()
+  assert.deepEqual(r, { ok: 1, failed: 0 })
+  assert.equal(calls.filter(c => c.cmd !== 'ssh').length, 0)
+  assert.ok(calls.some(c => c.kind === 'spawn' && /'export'/.test(textOf(c))))
+})
+
+test('scheduled backups record an unreachable machine as a failure', async () => {
+  settings.persistedLabsEnabled = true
+  savedOnSlave()
+  install({ exec: down() })
+  assert.deepEqual(await lifecycle.backupSweep(), { ok: 0, failed: 1 })
+  assert.match(persistedStore.findByUuid(UUID1).lastBackupError, /cannot be reached/)
+})
+
+test('an unreachable machine never gets its server replaced, stopped or deleted', async () => {
+  settings.persistedLabsEnabled = true
+  settings.subscriberDeviceIds = ['dev-s']
+  savedOnSlave()
+  const before = JSON.stringify(persistedStore.findByUuid(UUID1))
+  let deleted = 0
+  snapshotStore.deleteSnapshot = async () => { deleted++ }
+  install({ exec: down() })
+  await assert.rejects(lifecycle.provisionPersistedLab('dev-s', UUID2, '198.51.100.1'), /cannot be reached/)
+  await assert.rejects(lifecycle.stopPersistedLab(UUID1), /cannot be reached/)
+  await assert.rejects(lifecycle.forceDeletePersistedLab(UUID1), /cannot be reached/)
+  assert.equal(JSON.stringify(persistedStore.findByUuid(UUID1)), before)
+  assert.equal(deleted, 0)
+})
+
+test('the reclaim sweep keeps backups while the machine cannot be reached', async () => {
+  settings.persistedLabsEnabled = true
+  savedOnSlave({ state: 'reclaim_grace', reclaimGraceStartedAt: 1 })
+  let deleted = 0
+  snapshotStore.deleteSnapshot = async () => { deleted++ }
+  install({ exec: down() })
+  await lifecycle.reclaimSweep()
+  assert.ok(persistedStore.findByUuid(UUID1))
+  assert.equal(deleted, 0)
+})
+
+test('a container the machine says does not exist is "missing", not "unreachable"', async () => {
+  const { containerState } = require('../lib/podman-client')
+  install({ exec: () => { throw Object.assign(new Error('x'), { stderr: 'Error: no such object: "lab-x"' }) } })
+  assert.equal(await hostExec.runOn(slave, () => containerState('lab-x')), 'missing')
+})
+
+test('extra hosts admit lab ports from the proxy tunnel address', async () => {
+  const calls = install({ exec: machine() })
+  const { openFirewallPort } = require('../lib/firewall-ports')
+  await hostExec.runOn(slave, () => openFirewallPort(UUID1, 33001))
+  assert.match(textOf(calls[0]), /'from' '10\.200\.0\.1'/)
+})
+
+test('a master with its 10 free labs is skipped while another host has room', () => {
+  settings.hostsEnabled = true
+  for (let i = 0; i < 10; i++) sessions.set(`l${i}`, { hostId: 'local' })
+  for (let i = 0; i < 4; i++) persistedStore.set(`d${i}`, { deviceId: `d${i}`, uuid: `u${i}`, hostId: slave.hostId, state: 'running' })
+  hostsStore.patchInternal(slave.hostId, { maxHosts: 20 })
+  for (let i = 4; i < 12; i++) persistedStore.set(`d${i}`, { deviceId: `d${i}`, uuid: `u${i}`, hostId: slave.hostId, state: 'running' })
+  assert.equal(placement.pickHost(Date.now(), { lab: true }).hostId, slave.hostId)
+  assert.equal(placement.pickHost().hostId, 'local') // saved servers have no such cap
+  settings.masterCapacity = 25 // the admin's number replaces the built-in one
+  assert.equal(placement.pickHost(Date.now(), { lab: true }).hostId, 'local')
+})
+
+test('servers still being created count against a host\'s limit', () => {
+  settings.hostsEnabled = true; settings.masterCapacity = 1
+  hostsStore.patchInternal(slave.hostId, { maxHosts: 1 })
+  const a = placement.pickHost(); const release = placement.reserve(a)
+  const b = placement.pickHost()
+  assert.notEqual(a.hostId, b.hostId)
+  const release2 = placement.reserve(b)
+  assert.throws(() => placement.pickHost(), /Maximum concurrent/)
+  release(); release2()
+  assert.equal(placement.loadOf(slave.hostId), 0)
+})
+
+test('a connection that drops mid-stream fails the call instead of crashing the process', async () => {
+  hostExec._resetImpl()
+  const { spawn } = require('node:child_process')
+  hostExec._setImpl({ spawn: () => spawn(process.execPath, ['-e', 'process.exit(1)'], { stdio: ['pipe', 'pipe', 'pipe'] }) })
+  const big = path.join(KEY_DIR, 'big.tar')
+  fs.writeFileSync(big, Buffer.alloc(20 * 1024 * 1024))
+  await assert.rejects(hostExec.runOn(slave, () => hostExec.pipeFileInto(big, ['true'])))
+  await assert.rejects(hostExec.runScript(slave, '#'.repeat(20 * 1024 * 1024)))
+})
+
+test('a rebooted extra host gets its saved servers started again; running ones and the master are left alone', async () => {
+  savedOnSlave()
+  persistedStore.set('dev-m', { deviceId: 'dev-m', uuid: UUID2, state: 'running', containerId: 'c2', sshPort: 32001 })
+  let running = false
+  const base = machine()
+  const calls = install({ exec: (cmd, args) => (/State\.Running/.test(args.join(' ')) ? { stdout: `${running}\n` } : base(cmd, args)) })
+  await lifecycle.resumeRemoteSweep()
+  assert.ok(calls.some(c => c.cmd === 'ssh' && /'start' 'lab-/.test(textOf(c))))
+  assert.equal(calls.filter(c => c.cmd !== 'ssh').length, 0)
+  running = true; calls.length = 0
+  await lifecycle.resumeRemoteSweep()
+  assert.ok(!calls.some(c => /'start'/.test(textOf(c))))
 })

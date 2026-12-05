@@ -1,5 +1,6 @@
 import Card from '../../components/card/Card'
 import ListEditor from '../../components/ListEditor'
+import Device from '../../components/Device'
 import usePolling from '../../hooks/usePolling'
 import { api } from '../../api/client'
 
@@ -15,6 +16,7 @@ export default function Bans() {
         </p>
         {error && <p className="mb-3 text-sm font-medium text-red-500">{error}</p>}
         <ListEditor
+          renderItem={(id) => <Device id={id} />}
           items={data?.deviceIds || []}
           placeholder="deviceId"
           onAdd={async (id) => { await api.addBannedDevice(id); refresh() }}

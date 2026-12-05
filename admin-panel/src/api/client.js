@@ -83,6 +83,10 @@ export const api = {
   getPersistedLabConfig: () => request('/api/admin/persisted-lab-config'),
   setPersistedLabConfig: (body) => request('/api/admin/persisted-lab-config', { method: 'POST', body }),
 
+  getDeviceCountries: () => request('/api/admin/devices'),
+  getMyIp: () => request('/api/admin/my-ip'),
+  moveDevice: (from, to) => request('/api/admin/devices/move', { method: 'POST', body: { from, to } }),
+
   getDebugWhitelist: () => request('/api/admin/debug-whitelist'),
   addDebugWhitelistIp: (ip) => request('/api/admin/debug-whitelist', { method: 'POST', body: { add: ip } }),
   removeDebugWhitelistIp: (ip) => request('/api/admin/debug-whitelist', { method: 'POST', body: { remove: ip } }),
@@ -163,6 +167,7 @@ export const api = {
 
   // Hosts (extra machines that run labs)
   hosts: () => request('/api/admin/hosts'),
+  hostBootstrap: () => request('/api/admin/hosts/bootstrap'),
   addHost: (body) => request('/api/admin/hosts', { method: 'POST', body }),
   patchHost: (id, body) => request(`/api/admin/hosts/${id}`, { method: 'PATCH', body }),
   removeHost: (id) => request(`/api/admin/hosts/${id}`, { method: 'DELETE' }),

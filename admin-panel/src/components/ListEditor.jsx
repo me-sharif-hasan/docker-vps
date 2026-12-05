@@ -5,7 +5,7 @@ import { MdDelete, MdAdd } from 'react-icons/md'
 // repeats across pro-devices, subscriber-devices, bans and the debug
 // whitelist, each backed by a real admin-routes.js { add } / { remove }
 // endpoint.
-export default function ListEditor({ items, placeholder, onAdd, onRemove, error }) {
+export default function ListEditor({ items, placeholder, onAdd, onRemove, error, renderItem, itemActions }) {
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -48,10 +48,13 @@ export default function ListEditor({ items, placeholder, onAdd, onRemove, error 
               key={item}
               className="flex items-center justify-between rounded-xl bg-lightPrimary px-3 py-2 text-sm text-navy-700 dark:bg-navy-700 dark:text-white"
             >
-              <span className="break-all font-mono">{item}</span>
-              <button onClick={() => onRemove(item)} className="text-red-500 hover:text-red-600">
-                <MdDelete className="h-4 w-4" />
-              </button>
+              {renderItem ? renderItem(item) : <span className="break-all font-mono">{item}</span>}
+              <span className="ml-2 flex items-center gap-3">
+                {itemActions?.(item)}
+                <button onClick={() => onRemove(item)} className="text-red-500 hover:text-red-600">
+                  <MdDelete className="h-4 w-4" />
+                </button>
+              </span>
             </li>
           ))}
         </ul>

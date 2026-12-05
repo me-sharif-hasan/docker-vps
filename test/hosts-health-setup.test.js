@@ -25,7 +25,7 @@ const ORACLE_PUB = 'A'.repeat(43) + '='
 
 const GOOD = {
   now: '1', cpus: '4', mem_total_mb: '8000', mem_avail_mb: '5000', disk_free_pct: '60', podman: '4.9.3', image: 'ok', containers: '2',
-  lxcfs: 'active', quota: 'ok', ufw: 'active', egress_rules: '16', wg_handshake_age: '20', wg_up: 'ok', route_src: '1', route_uid: '1', egress_ip: '198.51.100.9'
+  lxcfs: 'active', quota: 'ok', ufw: 'active', egress_rules: '16', wg_handshake_age: '20', wg_up: 'ok', route_src: '1', route_uid: '1', ipv6_block: '1', egress_ip: '198.51.100.9'
 }
 const asText = (f) => Object.entries(f).map(([k, v]) => `${k}=${v}`).join('\n')
 
@@ -131,35 +131,57 @@ test('every generated script is valid bash', () => {
 test('the network script routes ONLY the runner user through the tunnel and does not take over the default route', () => {
   const s = scripts.networkScript({ tunnelIp: '10.200.0.10', oracle: { wgPublicKey: ORACLE_PUB, wgEndpoint: '198.51.100.9:51820' }, sshPort: 2222 })
   assert.match(s, /Table = off/)
-  assert.match(s, /ip rule add uidrange \$UID_R-\$UID_R lookup 100/)
+  assert.match(s, /ip rule add uidrange "\$UID_R-\$UID_R" lookup 100/)
   assert.match(s, /AllowedIPs = 0\.0\.0\.0\/0/)
   assert.match(s, /TCPMSS --clamp-mss-to-pmtu/)
   assert.match(s, /ip6tables-legacy -A OUTPUT -m owner --uid-owner labrunner -j REJECT/)
+  assert.ok(!s.includes('-C OUTPUT')) // -C lies on iptables 1.8.9
+  assert.match(s, /ip route replace blackhole default table 100/) // fails closed
+  assert.match(s, /systemctl enable serverkit-labs-egress\.service/) // survives a reboot
+  assert.ok(!/ip rule del from/.test(s))
   assert.match(s, /ufw allow 2222\/tcp/) // never locks the master out of its own ssh port
   assert.ok(s.indexOf('ufw allow 2222/tcp') < s.indexOf('ufw --force enable'))
 })
 
-test('the system script is idempotent-minded and writes a validated, narrow sudoers file', () => {
-  const s = scripts.systemScript({ sshUser: 'ops', quota: true })
-  assert.match(s, /visudo -cf/)
-  assert.match(s, /ops ALL=\(labrunner\) NOPASSWD: ALL/)
-  assert.ok(!/NOPASSWD: ALL\s*$/m.test(s.split('RULES')[1].split('\n').filter(l => l.includes('(root)')).join('\n')), 'root rights are a short list, not ALL')
+test('the system script prepares a blank machine: packages, runner, limits delegation, its own lab disk', () => {
+  const s = scripts.systemScript({ quota: true, arch: 'x86_64' })
   assert.match(s, /id labrunner .*\|\| useradd/)
-  assert.match(s, /prjquota/)
+  assert.match(s, /Delegate=cpu cpuset io memory pids/)
+  assert.match(s, /fallocate -l/)
+  assert.match(s, /mkfs\.xfs/)
+  assert.match(s, /loop,prjquota,nofail/)
+  assert.match(s, /left untouched/) // never reformats something already mounted
+  assert.match(s, /uname -m\)" = 'x86_64'/)
+  assert.match(scripts.systemScript({ quota: true, diskGb: 80 }), /SIZE=80;/)
+})
+
+test('the first-boot script installs only the public key and creates the master login', () => {
+  const s = scripts.bootstrapScript({ publicKey: "ssh-ed25519 AAAAC3 serverkit-master" })
+  execFileSync('bash', ['-n'], { input: s })
+  assert.ok(s.startsWith('#!/bin/bash')) // usable as cloud-init user data
+  assert.match(s, /KEY='ssh-ed25519 AAAAC3 serverkit-master'/)
+  assert.match(s, /useradd -m -s \/bin\/bash skadmin/)
+  assert.match(s, /ssh_host_ed25519_key\.pub/)
+  assert.ok(!/PRIVATE KEY/.test(s))
 })
 
 test('without quotas the storage step does not demand an XFS disk', () => {
-  const s = scripts.systemScript({ sshUser: 'ops', quota: false })
-  assert.ok(!/is not an XFS filesystem/.test(s))
+  const s = scripts.systemScript({ quota: false })
+  assert.ok(!/mkfs\.xfs -q/.test(s))
   assert.match(s, /will NOT be enforced/)
 })
 
-test('the IP Proxy script is additive: it never deletes or flushes a rule, and it forwards exactly this host\'s ports', () => {
+test('the IP Proxy script only ever deletes its own abuse DROPs (to put them back on top), and forwards exactly this host\'s ports', () => {
   const s = scripts.oracleScript({ host: { name: 'S1', hostId: 'h-1', wgPublicKey: ORACLE_PUB, tunnelIp: '10.200.0.10', portStart: 33001, portEnd: 34000 }, oracle: { wgInterface: 'wg0', tunnelPrefix: '10.200.0.' } })
-  assert.ok(!/ -D |iptables -F|--flush| -X /.test(s))
+  execFileSync('bash', ['-n'], { input: s })
+  assert.ok(!/iptables -F|--flush| -X /.test(s))
+  for (const line of s.split('\n').filter(l => / -D /.test(l))) assert.match(line, /--dport \$p -j DROP/)
   assert.match(s, /--dport 33001:34000 -j DNAT --to-destination 10\.200\.0\.10/)
-  assert.match(s, /-C PREROUTING/) // checks before adding
-  assert.match(s, /MASQUERADE/)
+  assert.match(s, /POSTROUTING -o wg0 -d 10\.200\.0\.10 -p tcp --dport 33001:34000 -j MASQUERADE/) // matches the host firewall
+  assert.match(s, /\/etc\/serverkit-proxy\.d\/h-1\.sh/)
+  assert.match(s, /systemctl enable serverkit-proxy-rules\.service/) // survives a reboot
+  // The DROPs are re-inserted after every host file has added its ACCEPTs.
+  assert.ok(s.indexOf('for f in /etc/serverkit-proxy.d') < s.indexOf('iptables -I FORWARD -s 10.200.0.0/24 -p tcp --dport $p -j DROP'))
   assert.match(s, /security list/)
 })
 
@@ -275,7 +297,7 @@ test('trust flow: fetching shows a fingerprint, confirming with the SAME fingerp
   const trusted = setup.confirmTrust(h.hostId, 'SHA256:abcDEF123')
   assert.equal(trusted.trusted, true)
   assert.match(fs.readFileSync(h.knownHostsFile, 'utf8'), /ssh-ed25519 AAAAC3Nza/)
-  assert.equal(fs.statSync(h.knownHostsFile).mode & 0o077, 0)
+  if (process.platform !== 'win32') assert.equal(fs.statSync(h.knownHostsFile).mode & 0o077, 0)
 })
 
 test('trust cannot be confirmed without fetching first', () => {

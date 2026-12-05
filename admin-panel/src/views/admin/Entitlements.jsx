@@ -1,9 +1,11 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import Card from '../../components/card/Card'
 import DataTable from '../../components/table/DataTable'
 import StatusPill from '../../components/StatusPill'
 import ConfirmButton from '../../components/ConfirmButton'
 import ListEditor from '../../components/ListEditor'
+import Device from '../../components/Device'
+import MoveDevice from '../../components/MoveDevice'
 import usePolling from '../../hooks/usePolling'
 import { api } from '../../api/client'
 
@@ -17,7 +19,7 @@ export default function Entitlements() {
   const { data: subDevices, refresh: refreshSub } = usePolling(api.getSubscriberDevices, 8000)
 
   const columns = useMemo(() => [
-    { header: 'Device', accessorKey: 'deviceId', cell: ({ getValue }) => <span className="font-mono text-xs">{getValue()}</span> },
+    { header: 'Device', accessorKey: 'deviceId', cell: ({ getValue }) => <Device id={getValue()} /> },
     { header: 'Kind', accessorKey: 'kind' },
     { header: 'Product', accessorKey: 'productId' },
     { header: 'Active', accessorKey: 'active', cell: ({ getValue }) => <StatusPill status={getValue() ? 'active' : 'inactive'} /> },
@@ -39,8 +41,16 @@ export default function Entitlements() {
     }
   ], [refreshVerified])
 
+  const [moveFrom, setMoveFrom] = useState('')
+  const deviceList = {
+    renderItem: (id) => <Device id={id} />,
+    itemActions: (id) => <button type="button" onClick={() => setMoveFrom(id)} className="text-xs font-bold text-brand-500">Move</button>
+  }
+
   return (
     <div className="flex flex-col gap-5">
+      <MoveDevice from={moveFrom} setFrom={setMoveFrom} onMoved={() => { refreshVerified(); refreshPro(); refreshSub() }} />
+
       <Card extra="p-5">
         <h4 className="mb-1 text-lg font-bold text-navy-700 dark:text-white">Verified entitlements</h4>
         <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
@@ -50,13 +60,14 @@ export default function Entitlements() {
         <DataTable columns={columns} data={verified?.entitlements || []} emptyText="No verified purchases yet." />
       </Card>
 
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
         <Card extra="p-5">
           <h4 className="mb-1 text-lg font-bold text-navy-700 dark:text-white">Pro devices (comp list)</h4>
           <p className="mb-4 text-sm text-gray-500 dark:text-gray-400">
             Grandfathered lifetime-pro cohort, granted by hand.
           </p>
           <ListEditor
+            {...deviceList}
             items={proDevices?.deviceIds || []}
             placeholder="deviceId"
             onAdd={async (id) => { await api.addProDevice(id); refreshPro() }}
@@ -70,6 +81,7 @@ export default function Entitlements() {
             Active serverkit_pro_plus subscribers, granted by hand.
           </p>
           <ListEditor
+            {...deviceList}
             items={subDevices?.deviceIds || []}
             placeholder="deviceId"
             onAdd={async (id) => { await api.addSubscriberDevice(id); refreshSub() }}

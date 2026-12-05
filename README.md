@@ -73,6 +73,30 @@ npm start                      # or: npm run dev
 `server.js` refuses to boot if `admin-panel/dist` is missing — build the
 panels first.
 
+## Extra hosts (multi-host)
+
+More machines can run labs; the master stays in charge and reaches them over
+SSH. Their public SSH ports and (depending on the proxy mode) outgoing traffic
+go through the IP Proxy over WireGuard. Off until **Spread new servers across
+hosts** is switched on in the admin panel.
+
+Adding a new VPS (Debian 12 or Ubuntu 24.04, same CPU type as the master):
+
+1. Admin panel → Hosts → **Show first-boot script**. Run it as root on the new
+   machine, or paste it into the provider's "user data" box. It creates the
+   `skadmin` login (full sudo) with the master's public key.
+2. **Add host** with its address (leave user and key empty), fetch and confirm
+   the fingerprint, press **Setup Hosting**. Setup installs everything,
+   including an XFS loop disk for disk limits, and copies the lab image.
+3. Register it on the IP Proxy (automatic if enabled, otherwise run the shown
+   commands there) and open its TCP port block in the proxy's cloud firewall.
+4. Press **Start sending new servers**.
+
+Limits: each host has a **Maximum servers** value; the master has **Master
+capacity** (empty = unlimited saved servers, at most 10 free labs). A new
+server goes to the machine with the fewest servers that still has room. Each
+host owns 1000 public ports, which allows about 30 extra hosts.
+
 ## Tests
 
 ```bash

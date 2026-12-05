@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import Card from '../../components/card/Card'
 import DataTable from '../../components/table/DataTable'
 import StatusPill from '../../components/StatusPill'
+import Device, { Country } from '../../components/Device'
 import usePolling from '../../hooks/usePolling'
 import { api } from '../../api/client'
 
@@ -17,9 +18,8 @@ export default function Activity() {
   const activityColumns = useMemo(() => [
     { header: 'Time', accessorKey: 'timestamp', cell: ({ getValue }) => fmt(getValue()) },
     { header: 'UUID', accessorKey: 'uuid', cell: ({ getValue }) => <span className="font-mono text-xs">{getValue().slice(0, 8)}...</span> },
-    { header: 'Device', accessorKey: 'deviceId', cell: ({ getValue }) => <span className="font-mono text-xs">{getValue() || '-'}</span> },
+    { header: 'Device', accessorKey: 'deviceId', cell: ({ row }) => <Device id={row.original.deviceId} country={row.original.country} /> },
     { header: 'IP', accessorKey: 'ip' },
-    { header: 'Country', accessorKey: 'country' },
     { header: 'Tier', accessorKey: 'isPro', cell: ({ getValue }) => <StatusPill status={getValue() ? 'active' : 'inactive'} /> }
   ], [])
 
@@ -42,8 +42,8 @@ export default function Activity() {
           <ul className="flex flex-col gap-2">
             {suspicious.devices.map(d => (
               <li key={d.deviceId} className="flex items-center justify-between rounded-xl bg-lightPrimary px-3 py-2 text-sm dark:bg-navy-700">
-                <span className="font-mono text-xs text-navy-700 dark:text-white">{d.deviceId}</span>
-                <span className="text-gray-500 dark:text-gray-400">{d.countries.join(', ')}</span>
+                <span className="text-navy-700 dark:text-white"><Device id={d.deviceId} /></span>
+                <span className="flex gap-2 text-gray-500 dark:text-gray-400">{d.countries.map((c) => <Country key={c} code={c} />)}</span>
               </li>
             ))}
           </ul>
