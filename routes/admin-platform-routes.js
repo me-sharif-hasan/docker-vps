@@ -237,6 +237,7 @@ module.exports = async function adminPlatformRoutes (app) {
   serverAction('unsuspend', async (uuid) => { const r = persistedLabs.unsuspendServer(uuid); return { state: r.state } })
   serverAction('resume', async (uuid) => { await persistedLabs.adminResumeLab(uuid); return { done: true } })
   serverAction('backup', async (uuid) => { const r = await persistedLabs.backupNow(uuid); return { key: r.key, sizeBytes: r.sizeBytes } })
+  serverAction('recreate', async (uuid) => { const r = await persistedLabs.recreateServer(uuid); return { rebuilt: r.rebuilt, backupKey: r.backupKey } })
   serverAction('verify-backup', async (uuid) => persistedLabs.verifyBackup(uuid))
 
   // ── plans (A3) ───────────────────────────────────────────────────────
