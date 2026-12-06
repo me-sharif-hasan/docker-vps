@@ -1,6 +1,6 @@
 import React from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { MdDeleteOutline, MdMemory, MdTerminal } from 'react-icons/md'
+import { MdDeleteOutline, MdLanguage, MdMemory, MdTerminal } from 'react-icons/md'
 import { api } from '../../api/client'
 import Card from '../Card'
 import LiveUsage from '../LiveUsage'
@@ -45,6 +45,18 @@ export default function OverviewTab ({ s }) {
           {!isLab && <Row label="Last backup">{s.lastBackupAt ? fmtDate(s.lastBackupAt) : 'None yet'}</Row>}
         </Card>
       </div>
+
+      {!isLab && s.subdomain && (
+        <Card title="Web address" icon={MdLanguage} hint="Your server's own address on the internet. It forwards HTTPS traffic to port 443 inside your server, and your server handles its own certificate.">
+          <Row label="Address">
+            <span className="inline-flex items-center gap-2 font-mono text-xs">
+              <a className="link" href={`https://${s.subdomain}`} target="_blank" rel="noreferrer">https://{s.subdomain}</a>
+              <CopyButton value={`https://${s.subdomain}`} label="" />
+            </span>
+          </Row>
+          <p className="mt-3 text-xs text-muted">Run a web service on port 443 and it is live here. Until then, visitors see a "Deploy your project" page.</p>
+        </Card>
+      )}
 
       {isLab && (
         <Card title="End this lab" icon={MdDeleteOutline}>
