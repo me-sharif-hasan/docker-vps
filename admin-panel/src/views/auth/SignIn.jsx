@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
@@ -13,6 +13,10 @@ export default function SignIn() {
   const [needsTotp, setNeedsTotp] = useState(false)
   const { signIn, signInNamed, error, checking } = useAuth()
   const navigate = useNavigate()
+  const [githubOn, setGithubOn] = useState(false)
+  useEffect(() => {
+    fetch('/api/admin/auth/github/config').then((r) => r.json()).then((j) => setGithubOn(!!j?.data?.enabled)).catch(() => {})
+  }, [])
 
   const submit = async (e) => {
     e.preventDefault()
@@ -49,6 +53,11 @@ export default function SignIn() {
             {checking ? 'Checking...' : 'Sign In'}
           </button>
         </form>
+        {githubOn && (
+          <a href="/api/admin/auth/github/start" className="mt-3 block w-full rounded-xl border border-gray-200 py-3 text-center text-sm font-bold text-navy-700 transition hover:bg-gray-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5">
+            Sign in with GitHub
+          </a>
+        )}
         <button onClick={() => setMode(mode === 'named' ? 'key' : 'named')} className="mt-4 text-xs text-gray-500 underline">
           {mode === 'named' ? 'Use the shared admin key instead' : 'Use a named account'}
         </button>

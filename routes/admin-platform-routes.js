@@ -11,6 +11,7 @@ const snapshotLog = require('../lib/snapshot-log')
 const { getSuspiciousDevices } = require('../activity')
 const { MB, LAB_STORAGE_MOUNT, CONTAINER_MEMORY_LIMIT } = require('../lib/constants')
 const admins = require('../lib/platform/admins')
+const github = require('../lib/platform/github-sso')
 const { requireRole, authenticate } = require('../lib/platform/admin-guard')
 const accounts = require('../lib/platform/accounts')
 const plans = require('../lib/platform/plans')
@@ -55,6 +56,40 @@ module.exports = async function adminPlatformRoutes (app) {
     } catch (err) {
       audit.record({ actor: { type: 'system', id: 'admin-login' }, action: 'admin.login_failed', meta: { username: String(request.body.username).slice(0, 64), ip: request.ip } })
       return reply.code(401).send({ success: false, error: err.message })
+    }
+  })
+
+  // ── sign in with GitHub ──────────────────────────────────────────────
+  // Only GitHub ids on ADMIN_GITHUB_IDS get in (lib/platform/github-sso.js).
+  // The session token goes back in the URL fragment, which browsers never send
+  // to a server or put in a Referer header; the panel reads it and clears it.
+  const secureCookie = () => (github.callbackUrl().startsWith('https:') ? '; Secure' : '')
+  const back = (reply, hash) => reply.header('Set-Cookie', `${github.COOKIE}=; Path=/api/admin/auth/github; Max-Age=0; HttpOnly; SameSite=Lax${secureCookie()}`).redirect(`/dashboard/#${hash}`)
+
+  app.get('/api/admin/auth/github/config', async () => ok({ enabled: github.enabled() }))
+
+  app.get('/api/admin/auth/github/start', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
+    if (!github.enabled()) return reply.code(404).send({ success: false, error: 'GitHub sign-in is not set up' })
+    const s = github.begin()
+    return reply
+      .header('Set-Cookie', `${github.COOKIE}=${s.nonce}; Path=/api/admin/auth/github; Max-Age=${s.cookieMaxAge}; HttpOnly; SameSite=Lax${secureCookie()}`)
+      .header('Cache-Control', 'no-store')
+      .redirect(s.url)
+  })
+
+  app.get('/api/admin/auth/github/callback', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
+    if (!github.enabled()) return reply.code(404).send({ success: false, error: 'GitHub sign-in is not set up' })
+    const fail = (msg) => back(reply, 'sso_error=' + encodeURIComponent(msg))
+    const q = request.query || {}
+    if (q.error) return fail('GitHub sign-in was cancelled')
+    try {
+      const who = await github.complete({ code: q.code, state: q.state, cookieHeader: request.headers.cookie })
+      const r = admins.githubLogin(who)
+      audit.record({ actor: { type: 'admin', id: r.admin.username }, action: 'admin.login', meta: { via: 'github', githubId: who.githubId } })
+      return back(reply, 'sso=' + encodeURIComponent(r.token))
+    } catch (err) {
+      audit.record({ actor: { type: 'system', id: 'admin-login' }, action: 'admin.login_failed', meta: { via: 'github', ip: request.ip, reason: String(err.message).slice(0, 120) } })
+      return fail(err.message)
     }
   })
 

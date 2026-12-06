@@ -100,6 +100,7 @@ app.addHook('onRequest', async (request, reply) => {
 })
 
 app.register(publicRoutes)
+app.register(require('./routes/landing-routes'))
 app.register(authRoutes)
 app.register(labsRoutes)
 app.register(entitlementRoutes)

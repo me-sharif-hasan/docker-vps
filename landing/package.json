@@ -1,0 +1,12 @@
+{
+  "name": "serverkit-landing-scene",
+  "private": true,
+  "description": "Builds landing/scene.js (the 3D server) from landing/src/scene.js. The built file is committed, so deploys do not need this.",
+  "scripts": {
+    "build": "esbuild src/scene.js --bundle --minify --format=esm --target=es2020 --legal-comments=none --outfile=scene.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "three": "^0.170.0"
+  }
+}
