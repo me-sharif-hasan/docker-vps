@@ -108,7 +108,12 @@ test('routes: start sets a nonce cookie and redirects to GitHub; bad callback go
   const cfg = await app.inject('/api/admin/auth/github/config')
   assert.equal(cfg.json().data.enabled, true)
 
-  const st = await app.inject('/api/admin/auth/github/start')
+  const hop = await app.inject('/api/admin/auth/github/start')
+  assert.equal(hop.statusCode, 302)
+  assert.equal(hop.headers.location, 'https://labs.example.test/api/admin/auth/github/start', 'a non-canonical host hops to the canonical one first')
+  assert.ok(!hop.headers['set-cookie'])
+
+  const st = await app.inject({ url: '/api/admin/auth/github/start', headers: { host: 'labs.example.test' } })
   assert.equal(st.statusCode, 302)
   assert.ok(st.headers.location.startsWith('https://github.com/login/oauth/authorize?'))
   const cookie = String(st.headers['set-cookie'])

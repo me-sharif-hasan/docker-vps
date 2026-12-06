@@ -70,6 +70,11 @@ module.exports = async function adminPlatformRoutes (app) {
 
   app.get('/api/admin/auth/github/start', { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } }, async (request, reply) => {
     if (!github.enabled()) return reply.code(404).send({ success: false, error: 'GitHub sign-in is not set up' })
+    // The OAuth app has ONE callback host. Start on any other host (the panel is
+    // served on more than one) and the nonce cookie would never reach the callback,
+    // so hop to the canonical host first. The target is only ever PUBLIC_BASE_URL.
+    const canonical = new URL(github.baseUrl()).host
+    if (String(request.headers.host || '').toLowerCase() !== canonical) return reply.redirect(`${github.baseUrl()}/api/admin/auth/github/start`)
     const s = github.begin()
     return reply
       .header('Set-Cookie', `${github.COOKIE}=${s.nonce}; Path=/api/admin/auth/github; Max-Age=${s.cookieMaxAge}; HttpOnly; SameSite=Lax${secureCookie()}`)

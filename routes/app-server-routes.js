@@ -47,7 +47,7 @@ module.exports = async function appServerRoutes (app) {
     return ok({
       subscribed: entitlement.persisted || entitlement.tier === Tier.SUBSCRIBER,
       available: !!settings.persistedLabsEnabled,
-      server: record ? { uuid: record.uuid, state: record.state, name: instanceNames.nameFor(record.uuid) } : null
+      server: record ? (() => { const name = instanceNames.nameFor(record.uuid); return { uuid: record.uuid, state: record.state, name, subdomain: settings.sitesDomain ? `${name}.${settings.sitesDomain}` : null } })() : null
     })
   })
 
