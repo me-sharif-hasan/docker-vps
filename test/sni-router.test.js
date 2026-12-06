@@ -93,3 +93,54 @@ test('end to end: bytes reach the lab untouched, unknown names are dropped', asy
   assert.equal(dropped, 'closed')
   srv.close(); lab.close()
 })
+
+// ── fallback page ────────────────────────────────────────────────────────
+function listen (handler) {
+  return new Promise((resolve) => { const srv = net.createServer(handler); srv.listen(0, '127.0.0.1', () => resolve(srv)) })
+}
+
+async function viaRouter (deps, helloBytes) {
+  const srv = router.createServer(deps)
+  await new Promise(r => srv.listen(0, '127.0.0.1', r))
+  const reply = await new Promise((resolve) => {
+    const c = net.connect(srv.address().port, '127.0.0.1', () => c.write(helloBytes))
+    let got = ''
+    c.on('data', (b) => { got += b.toString() })
+    c.on('close', () => resolve(got))
+    c.on('error', () => {})
+    setTimeout(() => { c.destroy() }, 3000)
+  })
+  srv.close()
+  return reply
+}
+
+test('a lab with nothing on 443 sends the visitor to the fallback page, hello and PROXY line intact', async () => {
+  const hello = await clientHello('quiet-otter.example.link')
+  const proxyLine = Buffer.concat([Buffer.from('PROXY TCP4 9.9.9.9 8.8.8.8 4000 443'), Buffer.from([13, 10])])
+  let seen = Buffer.alloc(0)
+  const page = await listen((s) => { s.on('data', (d) => { seen = Buffer.concat([seen, d]); s.end('page') }) })
+  // a port nothing listens on: bind then close it
+  const dead = await listen(() => {}); const deadPort = dead.address().port; await new Promise(r => dead.close(r))
+  if (deadPort <= WEB_PORT_OFFSET) return page.close()
+  const d = { domain: () => 'example.link', uuidFor: () => 'u1', record: () => ({ sshPort: deadPort - WEB_PORT_OFFSET, state: 'running' }), fallback: { host: '127.0.0.1', port: page.address().port } }
+  const reply = await viaRouter(d, Buffer.concat([proxyLine, hello]))
+  assert.equal(reply, 'page')
+  assert.deepEqual(seen, Buffer.concat([proxyLine, hello]))
+  page.close()
+})
+
+test('a lab that accepts and resets without a byte also falls back; a lab that answers does not', async () => {
+  const hello = await clientHello('quiet-otter.example.link')
+  const page = await listen((s) => { s.on('data', () => s.end('page')) })
+  const resetting = await listen((s) => { s.on('data', () => s.destroy()) })
+  const answering = await listen((s) => { s.on('data', () => s.end('lab')) })
+  const mk = (srv) => ({ domain: () => 'example.link', uuidFor: () => 'u1', record: () => ({ sshPort: srv.address().port - WEB_PORT_OFFSET, state: 'running' }), fallback: { host: '127.0.0.1', port: page.address().port } })
+  if (resetting.address().port > WEB_PORT_OFFSET) {
+    assert.equal(await viaRouter(mk(resetting), hello), 'page')
+    assert.equal(await viaRouter(mk(answering), hello), 'lab')
+  }
+  // unknown name goes to the page too
+  const unknown = { domain: () => 'example.link', uuidFor: () => null, record: () => null, fallback: { host: '127.0.0.1', port: page.address().port } }
+  assert.equal(await viaRouter(unknown, await clientHello('ghost.example.link')), 'page')
+  page.close(); resetting.close(); answering.close()
+})

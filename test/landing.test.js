@@ -17,3 +17,16 @@ test('landing page is public, fills in the store link and exposes no admin path'
   for (const asset of ['/logo.png', '/favicon.ico']) assert.equal((await app.inject(asset)).statusCode, 200)
   await app.close()
 })
+
+test('the parked page for an empty server address is served, uncached and not indexed', async () => {
+  const Fastify = require('fastify')
+  const app = Fastify()
+  await app.register(require('../routes/landing-routes'))
+  const res = await app.inject('/_parked')
+  assert.equal(res.statusCode, 200)
+  assert.match(res.body, /Deploy your project/)
+  assert.ok(!res.body.includes('__STORE_URL__') && !res.body.includes('__HOME_URL__'))
+  assert.equal(res.headers['cache-control'], 'no-store')
+  assert.equal(res.headers['x-robots-tag'], 'noindex')
+  await app.close()
+})

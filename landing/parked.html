@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deploy your project | ServerKit</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="This address is ready for a ServerKit server. Start your server, run your service on port 443, and it goes live here.">
+<link rel="icon" href="/favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500&display=swap" media="print" onload="this.media='all'">
+<style>
+  :root{--bg:#f3f4f0;--card:#fff;--ink:#0c0e0a;--mute:#5a6057;--line:rgba(12,14,10,.12);--lime:#c8ff2e;--limeD:#a6e000;
+    --sans:"Geist",ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);display:grid;place-items:center;min-height:100vh;padding:24px;-webkit-font-smoothing:antialiased}
+  main{width:100%;max-width:560px;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:40px 36px 34px;box-shadow:0 1px 0 rgba(12,14,10,.04),0 24px 60px -30px rgba(12,14,10,.25)}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:600;letter-spacing:-.01em;margin-bottom:30px}
+  .brand img{width:30px;height:30px;border-radius:8px}
+  .host{display:inline-flex;max-width:100%;align-items:center;gap:8px;font:500 13px var(--mono);background:#f3f4f0;border:1px solid var(--line);border-radius:999px;padding:7px 12px;color:var(--mute);overflow:hidden}
+  .host i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--limeD);box-shadow:0 0 0 4px rgba(200,255,46,.35)}
+  .host span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  h1{font-size:clamp(30px,6vw,40px);line-height:1.08;letter-spacing:-.03em;margin:18px 0 12px;font-weight:700}
+  p{margin:0 0 22px;color:var(--mute);line-height:1.55;font-size:16px}
+  ol{margin:0 0 28px;padding:0;list-style:none;display:grid;gap:10px;counter-reset:s}
+  li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;font-size:15px;line-height:1.45}
+  li::before{content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;font:600 12px var(--sans);display:grid;place-items:center;margin-top:1px}
+  code{font:500 13px var(--mono);background:#f3f4f0;border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  a.btn{display:inline-flex;align-items:center;justify-content:center;height:46px;padding:0 20px;border-radius:12px;font-weight:600;font-size:15px;text-decoration:none;border:1px solid var(--ink);transition:transform .12s ease}
+  a.btn:hover{transform:translateY(-1px)}
+  a.primary{background:var(--lime);color:var(--ink);border-color:var(--limeD)}
+  a.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+  @media (max-width:480px){main{padding:30px 22px 26px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="brand"><img src="/logo.png" alt="" width="30" height="30"><span>ServerKit</span></div>
+  <div class="host"><i></i><span id="h">your-server.serverkithost.link</span></div>
+  <h1>Deploy your project</h1>
+  <p>This address is reserved for a ServerKit server, and nothing is answering on it yet. Put your project on it in a few minutes.</p>
+  <ol>
+    <li><span>Open the ServerKit app and start your server.</span></li>
+    <li><span>Run your service on port <code>443</code> with HTTPS.</span></li>
+    <li><span>Refresh this page. Your project is live on this address.</span></li>
+  </ol>
+  <div class="row">
+    <a class="btn primary" href="__STORE_URL__">Get the app</a>
+    <a class="btn ghost" href="__HOME_URL__">Learn more</a>
+  </div>
+</main>
+<script>document.getElementById('h').textContent=location.hostname</script>
+</body>
+</html>

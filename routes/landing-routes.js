@@ -36,6 +36,15 @@ module.exports = async function landingRoutes (app) {
     '/favicon.ico': { body: { raw: fs.readFileSync(path.join(DIR, 'favicon.ico')) }, type: 'image/x-icon', cache: 'public, max-age=86400' }
   }
 
+  // Shown on a server's own address when nothing in it answers (nginx proxies
+  // those visitors here, see lib/sni-router.js). Never indexed, never cached.
+  const parked = fs.readFileSync(path.join(DIR, 'parked.html'), 'utf8').split('__STORE_URL__').join(storeUrl.replace(/"/g, '&quot;'))
+  app.get('/_parked', async (request, reply) => {
+    const domain = require('../settings').settings.sitesDomain
+    const home = domain ? `https://${domain}/` : '/'
+    return reply.header('Cache-Control', 'no-store').header('X-Robots-Tag', 'noindex').header('X-Content-Type-Options', 'nosniff').type('text/html; charset=utf-8').send(parked.split('__HOME_URL__').join(home))
+  })
+
   for (const [url, f] of Object.entries(files)) {
     app.get(url, async (request, reply) => {
       const ae = String(request.headers['accept-encoding'] || '')
