@@ -16,7 +16,10 @@ const github = require('../lib/platform/github-sso')
 const admins = require('../lib/platform/admins')
 const routes = require('../routes/admin-platform-routes')
 
-test.beforeEach(() => admins._reset())
+const fs = require('node:fs')
+const path = require('node:path')
+// the admins store lives on disk, so wipe it too or one test's admins leak into the next
+test.beforeEach(() => { fs.rmSync(path.join(process.env.LABS_DATA_DIR, 'admins.json'), { force: true }); admins._reset() })
 
 const ghFetch = (user, { tokenOk = true, userOk = true } = {}) => async (url) => {
   if (url.includes('access_token')) return { ok: tokenOk, json: async () => (tokenOk ? { access_token: 'gho_x' } : { error: 'bad_verification_code' }) }
@@ -133,5 +136,78 @@ test('routes: sign-in is off (404) when GitHub is not configured', async () => {
   assert.equal((await app.inject('/api/admin/auth/github/start')).statusCode, 404)
   assert.equal((await app.inject('/api/admin/auth/github/callback?code=a&state=b')).statusCode, 404)
   process.env.GITHUB_OAUTH_CLIENT_SECRET = saved
+  await app.close()
+})
+
+// ── admins added from the panel ──────────────────────────────────────────
+const ghLookup = (status, body) => async () => ({ status, ok: status >= 200 && status < 300, json: async () => body })
+
+test('lookupUser resolves a username to the permanent id and rejects junk, orgs and unknown names', async () => {
+  assert.deepEqual(await github.lookupUser('@Octocat', ghLookup(200, { id: 583231, login: 'octocat', type: 'User' })), { githubId: '583231', login: 'octocat' })
+  await assert.rejects(github.lookupUser('bad name!', ghLookup(200, {})), /not a valid/)
+  await assert.rejects(github.lookupUser('--x', ghLookup(200, {})), /not a valid/)
+  await assert.rejects(github.lookupUser('ghost', ghLookup(404, {})), /No GitHub user/)
+  await assert.rejects(github.lookupUser('acme', ghLookup(200, { id: 1, login: 'acme', type: 'Organization' })), /not a person/)
+  await assert.rejects(github.lookupUser('limited', ghLookup(403, { message: 'rate limit' })), /Try again/)
+})
+
+test('a panel-added GitHub admin can sign in; a revoked or disabled one cannot', async () => {
+  const added = admins.addGithub({ githubId: '4242', login: 'Helper', role: 'support' })
+  assert.equal(added.githubId, '4242')
+  assert.equal(admins.roleForGithub('4242'), 'support')
+  assert.throws(() => admins.addGithub({ githubId: '4242', login: 'again', role: 'support' }), /already an admin/)
+
+  const s = start()
+  const who = await github.complete({ code: 'c', state: s.state, cookieHeader: s.cookieHeader }, ghFetch({ id: 4242, login: 'Helper' }), admins.roleForGithub)
+  assert.equal(who.role, 'support')
+  assert.ok(admins.githubLogin(who).token)
+
+  admins.update(added.adminId, { disabled: true })
+  const s2 = start()
+  await assert.rejects(github.complete({ code: 'c', state: s2.state, cookieHeader: s2.cookieHeader }, ghFetch({ id: 4242, login: 'Helper' }), admins.roleForGithub), /not allowed/)
+
+  admins.remove(added.adminId)
+  assert.equal(admins.roleForGithub('4242'), undefined)
+})
+
+test('revoking ends the admin session immediately', () => {
+  const a = admins.githubLogin({ githubId: '4243', login: 'temp', role: 'support' })
+  assert.ok(admins.verifyToken(a.token))
+  admins.remove(a.admin.adminId)
+  assert.throws(() => admins.verifyToken(a.token), /no longer valid/)
+})
+
+test('routes: owner adds a GitHub admin by name, cannot add twice, cannot remove self, env admins cannot be deleted', async () => {
+  const app = Fastify()
+  await app.register(routes)
+  const owner = admins.githubLogin({ githubId: '55604433', login: 'me', role: 'owner' })
+  const H = { authorization: `Bearer ${owner.token}` }
+
+  // the real lookup would call GitHub; stub it for the route test
+  const real = global.fetch
+  global.fetch = async (url) => ({ status: 200, ok: true, json: async () => ({ id: 9001, login: 'newperson', type: 'User' }) })
+  try {
+    const add = await app.inject({ method: 'POST', url: '/api/admin/admins/github', headers: H, payload: { login: 'newperson', role: 'viewer' } })
+    assert.equal(add.statusCode, 200, add.body)
+    assert.equal(add.json().data.githubId, '9001')
+    assert.equal(add.json().data.role, 'viewer')
+    const dup = await app.inject({ method: 'POST', url: '/api/admin/admins/github', headers: H, payload: { login: 'newperson' } })
+    assert.equal(dup.statusCode, 400)
+  } finally { global.fetch = real }
+
+  const list = (await app.inject({ url: '/api/admin/admins', headers: H })).json().data
+  const me = list.find(a => a.githubId === '55604433')
+  const other = list.find(a => a.githubId === '9001')
+  assert.equal(me.fromEnv, true)
+  assert.equal(other.fromEnv, false)
+
+  assert.equal((await app.inject({ method: 'DELETE', url: `/api/admin/admins/${me.adminId}`, headers: H })).statusCode, 400)
+  assert.equal((await app.inject({ method: 'PATCH', url: `/api/admin/admins/${me.adminId}`, headers: H, payload: { disabled: true } })).statusCode, 400)
+  assert.equal((await app.inject({ method: 'DELETE', url: `/api/admin/admins/${other.adminId}`, headers: H })).statusCode, 200)
+
+  // a viewer cannot manage admins
+  const viewer = admins.githubLogin({ githubId: '777', login: 'v', role: 'viewer' })
+  const denied = await app.inject({ method: 'POST', url: '/api/admin/admins/github', headers: { authorization: `Bearer ${viewer.token}` }, payload: { login: 'x' } })
+  assert.equal(denied.statusCode, 403)
   await app.close()
 })

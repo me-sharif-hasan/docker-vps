@@ -124,6 +124,7 @@ export const api = {
   bootstrap: (username, password) => request('/api/admin/auth/bootstrap', { method: 'POST', body: { username, password } }),
   admins: () => request('/api/admin/admins'),
   createAdmin: (body) => request('/api/admin/admins', { method: 'POST', body }),
+  addGithubAdmin: (body) => request('/api/admin/admins/github', { method: 'POST', body }),
   updateAdmin: (id, body) => request(`/api/admin/admins/${id}`, { method: 'PATCH', body }),
   removeAdmin: (id) => request(`/api/admin/admins/${id}`, { method: 'DELETE' }),
 

@@ -83,7 +83,7 @@ module.exports = async function adminPlatformRoutes (app) {
     const q = request.query || {}
     if (q.error) return fail('GitHub sign-in was cancelled')
     try {
-      const who = await github.complete({ code: q.code, state: q.state, cookieHeader: request.headers.cookie })
+      const who = await github.complete({ code: q.code, state: q.state, cookieHeader: request.headers.cookie }, undefined, admins.roleForGithub)
       const r = admins.githubLogin(who)
       audit.record({ actor: { type: 'admin', id: r.admin.username }, action: 'admin.login', meta: { via: 'github', githubId: who.githubId } })
       return back(reply, 'sso=' + encodeURIComponent(r.token))
@@ -120,15 +120,40 @@ module.exports = async function adminPlatformRoutes (app) {
     try { const a = admins.confirmTotp(request.admin.adminId, request.body.code); note(request, '2fa.enabled'); return ok(a) } catch (err) { return bad(reply, err) }
   })
 
-  app.get('/api/admin/admins', owner, async () => ok(admins.list()))
+  // fromEnv: also listed in ADMIN_GITHUB_IDS, so removing the record would not
+  // revoke anything (it is recreated at the next sign-in). Disable it instead.
+  const withOrigin = (a) => ({ ...a, fromEnv: !!a.githubId && github.allowlist().has(a.githubId) })
+  app.get('/api/admin/admins', owner, async () => ok(admins.list().map(withOrigin)))
+
+  // Add a person by GitHub username. The server looks up the permanent numeric
+  // id; that id is what sign-in checks, so renaming the account later changes
+  // nothing and nobody else can take over the name.
+  app.post('/api/admin/admins/github', {
+    ...owner,
+    config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
+    schema: { body: { type: 'object', required: ['login'], properties: { login: { type: 'string', maxLength: 64 }, role: { type: 'string', maxLength: 16 } } } }
+  }, async (request, reply) => {
+    try {
+      const u = await github.lookupUser(request.body.login)
+      const a = admins.addGithub({ githubId: u.githubId, login: u.login, role: request.body.role || 'support' })
+      note(request, 'admin.create', a.username, { role: a.role, via: 'github', githubId: u.githubId })
+      return ok(withOrigin(a))
+    } catch (err) { return bad(reply, err) }
+  })
   app.post('/api/admin/admins', owner, async (request, reply) => {
     try { const a = admins.create(request.body || {}); note(request, 'admin.create', a.username, { role: a.role }); return ok(a) } catch (err) { return bad(reply, err) }
   })
   app.patch('/api/admin/admins/:adminId', owner, async (request, reply) => {
-    try { const a = admins.update(request.params.adminId, request.body || {}); note(request, 'admin.update', a.username, { role: a.role, disabled: a.disabled }); return ok(a) } catch (err) { return bad(reply, err) }
+    try {
+      if (request.admin.adminId === request.params.adminId && request.body && request.body.disabled) throw new Error('You cannot disable your own account')
+      const a = admins.update(request.params.adminId, request.body || {}); note(request, 'admin.update', a.username, { role: a.role, disabled: a.disabled }); return ok(a) } catch (err) { return bad(reply, err) }
   })
   app.delete('/api/admin/admins/:adminId', owner, async (request, reply) => {
-    try { admins.remove(request.params.adminId); note(request, 'admin.remove', request.params.adminId); return ok({ removed: true }) } catch (err) { return bad(reply, err) }
+    try {
+      if (request.admin.adminId === request.params.adminId) throw new Error('You cannot remove your own account')
+      const target = admins.list().find(a => a.adminId === request.params.adminId)
+      if (target && target.githubId && github.allowlist().has(target.githubId)) throw new Error('This GitHub account is listed in ADMIN_GITHUB_IDS on the server. Disable it here, or remove the id from the server setting first.')
+      admins.remove(request.params.adminId); note(request, 'admin.remove', request.params.adminId); return ok({ removed: true }) } catch (err) { return bad(reply, err) }
   })
 
   // ── users (A1) ───────────────────────────────────────────────────────
