@@ -54,6 +54,14 @@ test('resolveTarget maps a running local lab to its published 443 and refuses ev
   assert.equal(router.resolveTarget('quiet-otter.example.link', deps({ u1: { sshPort: 65000, state: 'running' } })), null)
 })
 
+test('stripProxyLine removes a PROXY header and waits for an incomplete one', () => {
+  const rest = Buffer.from([0x16, 3, 1])
+  const line = Buffer.concat([Buffer.from('PROXY TCP4 1.2.3.4 5.6.7.8 1111 443'), Buffer.from([13, 10])])
+  assert.deepEqual(router.stripProxyLine(Buffer.concat([line, rest])), rest)
+  assert.equal(router.stripProxyLine(Buffer.from('PROXY TCP4 1.2.3.4')), undefined)
+  assert.deepEqual(router.stripProxyLine(rest), rest)
+})
+
 test('end to end: bytes reach the lab untouched, unknown names are dropped', async () => {
   const seen = []
   const lab = net.createServer((s) => { s.on('data', (d) => { seen.push(d); s.write('pong') }) })
@@ -68,7 +76,8 @@ test('end to end: bytes reach the lab untouched, unknown names are dropped', asy
 
   const hello = await clientHello('quiet-otter.example.link')
   const reply = await new Promise((resolve) => {
-    const c = net.connect(rport, '127.0.0.1', () => c.write(hello))
+    const proxyLine = Buffer.concat([Buffer.from('PROXY TCP4 9.9.9.9 8.8.8.8 4000 443'), Buffer.from([13, 10])])
+    const c = net.connect(rport, '127.0.0.1', () => c.write(Buffer.concat([proxyLine, hello])))
     c.once('data', (b) => { resolve(b.toString()); c.destroy() })
   })
   assert.equal(reply, 'pong')
