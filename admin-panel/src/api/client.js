@@ -155,6 +155,9 @@ export const api = {
   decideUdp: (uuid, decision, note) => request(`/api/admin/udp/${uuid}/decision`, { method: 'POST', body: { decision, note } }),
   revokeUdp: (uuid, note) => request(`/api/admin/udp/${uuid}/revoke`, { method: 'POST', body: { note } }),
 
+  subdomains: () => request('/api/admin/subdomains'),
+  suspendSubdomain: (name, suspended) => request(`/api/admin/subdomains/${encodeURIComponent(name)}/suspend`, { method: 'POST', body: { suspended } }),
+  takedownSubdomain: (name) => request(`/api/admin/subdomains/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   domains: () => request('/api/admin/domains'),
   blockDomain: (domain) => request('/api/admin/domains/block', { method: 'POST', body: { domain } }),
   unblockDomain: (domain) => request('/api/admin/domains/unblock', { method: 'POST', body: { domain } }),

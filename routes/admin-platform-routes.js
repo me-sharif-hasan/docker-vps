@@ -337,6 +337,27 @@ module.exports = async function adminPlatformRoutes (app) {
   })
 
   // ── domains (A8) ─────────────────────────────────────────────────────
+  // ── extra addresses: list, pause/resume, take down ───────────────────
+  app.get('/api/admin/subdomains', viewer, async () => ok({
+    items: require('../lib/platform/subdomains').all().map(s => ({ name: s.name, host: settings.sitesDomain ? `${s.name}.${settings.sitesDomain}` : null, uuid: s.uuid, port: s.port, mode: s.mode, suspended: !!s.suspended, createdAt: s.createdAt }))
+  }))
+  app.post('/api/admin/subdomains/:name/suspend', support, async (request, reply) => {
+    try {
+      const on = !(request.body && request.body.suspended === false)
+      require('../lib/platform/subdomains').setSuspended(request.params.name, on)
+      note(request, on ? 'subdomain.suspend' : 'subdomain.resume', request.params.name)
+      return ok({ name: request.params.name, suspended: on })
+    } catch (err) { return reply.code(err.statusCode || 400).send({ success: false, error: err.message }) }
+  })
+  app.delete('/api/admin/subdomains/:name', support, async (request, reply) => {
+    const subs = require('../lib/platform/subdomains')
+    const entry = subs.holder(String(request.params.name).toLowerCase())
+    if (!entry) return reply.code(404).send({ success: false, error: 'Address not found' })
+    subs.remove(entry.uuid, entry.name)
+    note(request, 'subdomain.takedown', entry.name)
+    return ok({ removed: true })
+  })
+
   app.get('/api/admin/domains', viewer, async () => ok({
     domains: domains.listAll().map(d => ({ domainId: d.domainId, hostname: d.hostname, uuid: d.uuid, verified: d.verified, routed: d.routed, lastCheckAt: d.lastCheckAt, blocked: domains.isBlocked(d.hostname, settings) })),
     blocked: settings.blockedDomains
