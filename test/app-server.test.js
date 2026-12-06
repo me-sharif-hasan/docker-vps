@@ -167,3 +167,43 @@ test('a server gets a generated name that its owner can change to a free one', a
   persistedStore.remove('dev-n1')
   assert.equal((await rename('dev-n2', two, 'my-bot')).statusCode, 200)
 })
+
+test('extra addresses: a subscriber adds, edits and deletes them; others cannot touch them', async () => {
+  const app = await build()
+  seed('dev-sub', SRV)
+  settings.sitesDomain = 'example.link'
+  require('../lib/platform/subdomains')._reset()
+  const base = { deviceId: 'dev-sub', uuid: SRV }
+
+  const r0 = await post(app, '/labs/app-server/subdomains', base)
+  const empty = r0.json().data
+  assert.equal(empty.limit, 5)
+  assert.deepEqual(empty.items, [])
+
+  const r1 = await post(app, '/labs/app-server/subdomains/add', { ...base, name: 'my-shop', port: 3000 })
+  const added = r1.json().data
+  assert.deepEqual(added.items.map(i => [i.name, i.host, i.port, i.mode]), [['my-shop', 'my-shop.example.link', 3000, 'managed']])
+
+  const edited = (await post(app, '/labs/app-server/subdomains/update', { ...base, name: 'my-shop', port: 4000, mode: 'passthrough' })).json().data
+  assert.deepEqual([edited.items[0].port, edited.items[0].mode], [4000, 'passthrough'])
+
+  const dup = await post(app, '/labs/app-server/subdomains/add', { ...base, name: 'my-shop', port: 1 })
+  assert.equal(dup.statusCode, 409)
+  const bad = await post(app, '/labs/app-server/subdomains/add', { ...base, name: 'paypal', port: 80 })
+  assert.equal(bad.statusCode, 409)
+
+  // wrong device / wrong server cannot see or change it
+  const other = await post(app, '/labs/app-server/subdomains/remove', { deviceId: 'dev-x', uuid: SRV, name: 'my-shop' })
+  assert.equal(other.statusCode, 404)
+
+  const gone = (await post(app, '/labs/app-server/subdomains/remove', { ...base, name: 'my-shop' })).json().data
+  assert.deepEqual(gone.items, [])
+  assert.equal(require('../lib/platform/subdomains').lookup('my-shop'), null)
+})
+
+test('a plan with no extra addresses refuses to add one', async () => {
+  const app = await build()
+  persistedStore.set('dev-free', { deviceId: 'dev-free', uuid: OTHER, state: 'running', sshPort: 32002, privateKey: 'K' })
+  const res = await post(app, '/labs/app-server/subdomains/add', { deviceId: 'dev-free', uuid: OTHER, name: 'free-try', port: 80 })
+  assert.ok([403, 404].includes(res.statusCode), String(res.statusCode))
+})

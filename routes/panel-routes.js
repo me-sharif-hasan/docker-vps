@@ -11,6 +11,7 @@ const accounts = require('../lib/platform/accounts')
 const plans = require('../lib/platform/plans')
 const forwards = require('../lib/platform/forwards')
 const domains = require('../lib/platform/domains')
+const subdomains = require('../lib/platform/subdomains')
 const accessRules = require('../lib/platform/access-rules')
 const sshKeys = require('../lib/platform/ssh-keys')
 const notifications = require('../lib/platform/notifications')
@@ -158,6 +159,7 @@ module.exports = async function panelRoutes (app) {
       plan: svc.planView(svc.planForAccount(request.account)),
       forwards: forwards.list(server.uuid).map(svc.forwardView),
       domains: domains.list(server.uuid).map(svc.domainView),
+      extraAddresses: svc.subdomainsOverview(server.uuid, svc.planForAccount(request.account)),
       accessRules: accessRules.list(server.uuid).map(svc.ruleView),
       udp: approval ? { status: approval.status, note: approval.status === 'denied' ? approval.note : null } : { status: 'none' },
       capabilities: svc.capabilities()
@@ -319,6 +321,42 @@ module.exports = async function panelRoutes (app) {
     if (!forwards.remove(server.uuid, request.params.forwardId)) return notFound(reply, 'Port')
     note(request, 'forward.remove', server.uuid)
     return ok({ removed: true })
+  })
+
+  // ── extra addresses: <name>.<sitesDomain> -> a port inside the server ──
+  const subBody = { type: 'object', properties: { name: { type: 'string', maxLength: 40 }, port: { type: 'integer' }, mode: { type: 'string', maxLength: 20 } } }
+
+  app.get('/api/panel/servers/:uuid/subdomains', limited(60), async (request, reply) => {
+    const server = serverOr404(request, reply); if (!server) return
+    return ok(svc.subdomainsOverview(server.uuid, svc.planForAccount(request.account)))
+  })
+
+  app.post('/api/panel/servers/:uuid/subdomains', limited(20, { schema: { body: { ...subBody, required: ['name', 'port'] } } }), async (request, reply) => {
+    const server = serverOr404(request, reply); if (!server) return
+    if (!savedOnly(reply, server)) return
+    try {
+      const s = subdomains.add(server.uuid, request.body, { plan: svc.planForAccount(request.account) })
+      note(request, 'subdomain.add', server.uuid, { name: s.name, port: s.port, mode: s.mode })
+      return ok(svc.subdomainView(s, settings.sitesDomain))
+    } catch (err) { return reply.code(err.statusCode || 400).send({ success: false, error: err.message }) }
+  })
+
+  app.patch('/api/panel/servers/:uuid/subdomains/:name', limited(30, { schema: { body: subBody } }), async (request, reply) => {
+    const server = serverOr404(request, reply); if (!server) return
+    try {
+      const s = subdomains.update(server.uuid, request.params.name, request.body)
+      note(request, 'subdomain.update', server.uuid, { name: s.name, port: s.port, mode: s.mode })
+      return ok(svc.subdomainView(s, settings.sitesDomain))
+    } catch (err) { return reply.code(err.statusCode || 400).send({ success: false, error: err.message }) }
+  })
+
+  app.delete('/api/panel/servers/:uuid/subdomains/:name', limited(30), async (request, reply) => {
+    const server = serverOr404(request, reply); if (!server) return
+    try {
+      subdomains.remove(server.uuid, request.params.name)
+      note(request, 'subdomain.remove', server.uuid, { name: request.params.name })
+      return ok({ removed: true })
+    } catch (err) { return reply.code(err.statusCode || 400).send({ success: false, error: err.message }) }
   })
 
   app.post('/api/panel/servers/:uuid/udp-request', limited(5, {

@@ -144,3 +144,31 @@ test('a lab that accepts and resets without a byte also falls back; a lab that a
   assert.equal(await viaRouter(unknown, await clientHello('ghost.example.link')), 'page')
   page.close(); resetting.close(); answering.close()
 })
+
+// ── extra addresses ──────────────────────────────────────────────────────
+test('resolveTarget: a passthrough extra address relays into the lab, a managed one is left to nginx', () => {
+  const base = { domain: () => 'example.link', uuidFor: () => null, record: () => ({ state: 'running' }) }
+  const pass = { ...base, extra: () => ({ uuid: 'u9', port: 8443, mode: 'passthrough' }) }
+  assert.deepEqual(router.resolveTarget('api.example.link', pass), { relay: { uuid: 'u9', port: 8443 } })
+  const managed = { ...base, extra: () => ({ uuid: 'u9', port: 3000, mode: 'managed' }) }
+  assert.equal(router.resolveTarget('api.example.link', managed), null)
+  const stopped = { ...pass, record: () => ({ state: 'stopped' }) }
+  assert.equal(router.resolveTarget('api.example.link', stopped), null)
+  const remote = { ...pass, record: () => ({ state: 'running', hostId: 'h2' }) }
+  assert.equal(router.resolveTarget('api.example.link', remote), null)
+})
+
+test('a passthrough address pipes the TLS bytes through the relay; a failing relay falls back', async () => {
+  const hello = await clientHello('api.example.link')
+  const lab = await listen((s) => { s.once('data', () => s.end('from-lab')) })
+  const d = {
+    domain: () => 'example.link', uuidFor: () => null, record: () => ({ state: 'running' }),
+    extra: () => ({ uuid: 'u9', port: 8443, mode: 'passthrough' }),
+    relay: async () => net.connect(lab.address().port, '127.0.0.1')
+  }
+  assert.equal(await viaRouter(d, hello), 'from-lab')
+  const page = await listen((s) => { s.once('data', () => s.end('page')) })
+  const broken = { ...d, relay: async () => { throw new Error('no relay') }, fallback: { host: '127.0.0.1', port: page.address().port } }
+  assert.equal(await viaRouter(broken, hello), 'page')
+  lab.close(); page.close()
+})

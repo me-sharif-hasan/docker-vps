@@ -44,6 +44,64 @@ function DomainCard ({ s, d, reload }) {
   )
 }
 
+function AddressRow ({ s, a, reload }) {
+  const del = useAction(); const mode = useAction(); const port = useAction()
+  const [p, setP] = useState(String(a.port))
+  const managed = a.mode === 'managed'
+  return (
+    <div className="border border-line rounded-xl p-3 mb-2">
+      <div className="flex items-center gap-2 flex-wrap">
+        <a className="link font-mono text-xs" href={`https://${a.host}`} target="_blank" rel="noreferrer">https://{a.host}</a>
+        <CopyButton value={`https://${a.host}`} label="" />
+        {a.suspended && <span className="text-rose text-xs">Paused by support</span>}
+        <span className="ml-auto flex gap-2 items-center">
+          <input className={`${inputClass} w-24`} inputMode="numeric" aria-label="Port" value={p} onChange={(e) => setP(e.target.value.replace(/\D/g, ''))} />
+          <Button variant="ghost" disabled={port.busy || !p || Number(p) === a.port} onClick={() => port.run(async () => { await api.updateSubdomain(s.uuid, a.name, { port: Number(p) }); await reload() })}>Save port</Button>
+          <Button variant="ghost" disabled={del.busy} onClick={() => del.run(async () => { await api.removeSubdomain(s.uuid, a.name); await reload() })}>Delete</Button>
+        </span>
+      </div>
+      <label className="flex items-center gap-2 mt-2 text-sm text-muted">
+        <input type="checkbox" checked={managed} disabled={mode.busy} onChange={(e) => mode.run(async () => { await api.updateSubdomain(s.uuid, a.name, { mode: e.target.checked ? 'managed' : 'passthrough' }); await reload() })} />
+        <span>{managed ? 'Automatic HTTPS: your app on this port speaks plain HTTP, we add the certificate.' : 'I handle HTTPS myself: your app on this port must serve its own certificate.'}</span>
+      </label>
+      {(del.error || mode.error || port.error) && <p className="text-rose text-sm mt-2" role="alert">{del.error || mode.error || port.error}</p>}
+    </div>
+  )
+}
+
+function ExtraAddresses ({ s, reload }) {
+  const info = s.extraAddresses || { limit: 0, items: [] }
+  const add = useAction()
+  const [name, setName] = useState('')
+  const [port, setPort] = useState('')
+  const [auto, setAuto] = useState(true)
+  if (!info.limit) return null
+  const full = info.items.length >= info.limit
+  return (
+    <Card title="Extra addresses" icon={MdLanguage} hint={`Pick a name and point it at a port inside your server. ${info.items.length} of ${info.limit} used. Deleting one frees the name for anyone.`}>
+      {info.items.length === 0 && <p className="text-muted text-sm mb-3">No extra addresses yet.</p>}
+      {info.items.map((a) => <AddressRow key={a.name} s={s} a={a} reload={reload} />)}
+      {!full && (
+        <form className="flex gap-3 flex-wrap items-end mt-3" onSubmit={(e) => { e.preventDefault(); add.run(async () => { await api.addSubdomain(s.uuid, name.trim().toLowerCase(), Number(port), auto ? 'managed' : 'passthrough'); setName(''); setPort(''); await reload() }) }}>
+          <label className="flex-1 min-w-[10rem] text-sm text-muted">
+            <span className="block mb-1">Name</span>
+            <input className={inputClass} value={name} onChange={(e) => setName(e.target.value)} placeholder="my-shop" maxLength={30} />
+          </label>
+          <label className="w-32 text-sm text-muted">
+            <span className="block mb-1">Port</span>
+            <input className={inputClass} inputMode="numeric" value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ''))} placeholder="3000" />
+          </label>
+          <label className="flex items-center gap-2 text-sm text-muted pb-2">
+            <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} /> Automatic HTTPS
+          </label>
+          <Button disabled={add.busy || !name.trim() || !port}>Add address</Button>
+        </form>
+      )}
+      {add.error && <p className="text-rose text-sm mt-2" role="alert">{add.error}</p>}
+    </Card>
+  )
+}
+
 export default function DomainsTab ({ s, reload }) {
   const caps = s.capabilities || {}
   const add = useAction()
@@ -67,6 +125,7 @@ export default function DomainsTab ({ s, reload }) {
           </Row>
         </Card>
       )}
+      <ExtraAddresses s={s} reload={reload} />
       <Card title="Your own domains" icon={MdLanguage}>
         {s.domains.length === 0 && <p className="text-muted text-sm mb-3">No domains yet.</p>}
         {s.domains.map((d) => <DomainCard key={d.domainId} s={s} d={d} reload={reload} />)}

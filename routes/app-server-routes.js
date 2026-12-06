@@ -11,6 +11,7 @@ const instanceNames = require('../lib/platform/instance-names')
 const google = require('../lib/platform/google-identity')
 const audit = require('../lib/platform/audit')
 const svc = require('../lib/platform/service')
+const subdomains = require('../lib/platform/subdomains')
 
 // What the app needs for its App Server screens. Under /labs/*, so the
 // bearer guard in server.js applies. Account changes additionally require the
@@ -75,6 +76,34 @@ module.exports = async function appServerRoutes (app) {
       note(account, 'server.rename')
       return ok({ name })
     } catch (err) { return refuse(reply, err) }
+  })
+
+  // Extra addresses (<name>.<domain> -> a port inside the server). Same rules
+  // as the web panel; the plan decides how many.
+  const subFields = { name: { type: 'string', maxLength: 40 }, port: { type: 'integer' }, mode: { type: 'string', maxLength: 20 } }
+  const subAction = (path, required, run) => app.post(path, { config: limit(30), schema: body(subFields, required) }, async (request, reply) => {
+    const account = ownedAccount(request, reply)
+    if (!account) return reply
+    try {
+      const out = run(request.body, account)
+      return ok({ ...svc.subdomainsOverview(request.body.uuid, svc.planForAccount(account)), result: out || null })
+    } catch (err) { return refuse(reply, err) }
+  })
+  subAction('/labs/app-server/subdomains', [], () => null)
+  subAction('/labs/app-server/subdomains/add', ['name', 'port'], (b, account) => {
+    const s = subdomains.add(b.uuid, b, { plan: svc.planForAccount(account) })
+    note(account, 'subdomain.add')
+    return svc.subdomainView(s, settings.sitesDomain)
+  })
+  subAction('/labs/app-server/subdomains/update', ['name'], (b, account) => {
+    const s = subdomains.update(b.uuid, b.name, b)
+    note(account, 'subdomain.update')
+    return svc.subdomainView(s, settings.sitesDomain)
+  })
+  subAction('/labs/app-server/subdomains/remove', ['name'], (b, account) => {
+    subdomains.remove(b.uuid, b.name)
+    note(account, 'subdomain.remove')
+    return { removed: true }
   })
 
   app.post('/labs/panel/account', { config: limit(30), schema: body({}, []) }, async (request, reply) => {
