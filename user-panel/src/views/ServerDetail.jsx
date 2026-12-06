@@ -60,6 +60,9 @@ export default function ServerDetail () {
             <h1 className="truncate text-2xl font-bold tracking-tight sm:text-3xl">{serverName(s)}</h1>
             <Badge status={s.status} />
           </div>
+          {saved && s.subdomain && (
+            <p className="mt-1 break-all font-mono text-xs"><MdLanguage className="mr-1 inline h-3.5 w-3.5 align-text-bottom text-muted" aria-hidden="true" /><a className="link" href={`https://${s.subdomain}`} target="_blank" rel="noreferrer">{s.subdomain}</a></p>
+          )}
           <p className="mt-1 break-all font-mono text-xs text-muted">{s.host}:{s.sshPort}{s.timeRemainingSeconds != null && ` · ${fmtRemaining(s.timeRemainingSeconds)} left`}</p>
         </div>
         {saved && <Power s={s} reload={reload} />}

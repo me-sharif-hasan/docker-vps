@@ -23,6 +23,9 @@ function Hero ({ s }) {
             <Badge status={s.status} />
           </div>
           <p className="mt-1 break-all font-mono text-xs text-muted">{s.user}@{s.host}:{s.sshPort}</p>
+          {saved && s.subdomain && (
+            <p className="mt-1 break-all font-mono text-xs"><MdLanguage className="mr-1 inline h-3.5 w-3.5 align-text-bottom text-muted" aria-hidden="true" /><a className="link" href={`https://${s.subdomain}`} target="_blank" rel="noreferrer">{s.subdomain}</a></p>
+          )}
         </div>
         {s.status === 'running' && <Link to={`/servers/${s.uuid}?tab=console`} className={buttonClass('ghost')}><MdTerminal className="h-4 w-4" aria-hidden="true" />Console</Link>}
         <Link to={`/servers/${s.uuid}`} className={buttonClass('primary')}>Manage<MdArrowForward className="h-4 w-4" aria-hidden="true" /></Link>

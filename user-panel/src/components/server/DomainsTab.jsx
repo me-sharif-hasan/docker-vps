@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { MdLanguage } from 'react-icons/md'
 import { api } from '../../api/client'
 import Card from '../Card'
-import { Badge, Button, Notice, Row, inputClass, useAction } from '../ui'
+import { Badge, Button, CopyButton, Notice, Row, inputClass, useAction } from '../ui'
 
 function DomainCard ({ s, d, reload }) {
   const check = useAction(); const remove = useAction()
@@ -57,7 +57,17 @@ export default function DomainsTab ({ s, reload }) {
           Domain routing is being set up. You can add a domain and check its DNS now. Visitors will not reach your server through it until routing is switched on, and there is no HTTPS certificate yet.
         </Notice>
       )}
-      <Card title="Domains" icon={MdLanguage}>
+      {s.subdomain && (
+        <Card title="Your server's address" icon={MdLanguage} hint="Included with your server. It forwards HTTPS traffic to port 443 inside your server, which handles its own certificate.">
+          <Row label="Address">
+            <span className="inline-flex items-center gap-2 font-mono text-xs">
+              <a className="link" href={`https://${s.subdomain}`} target="_blank" rel="noreferrer">https://{s.subdomain}</a>
+              <CopyButton value={`https://${s.subdomain}`} label="" />
+            </span>
+          </Row>
+        </Card>
+      )}
+      <Card title="Your own domains" icon={MdLanguage}>
         {s.domains.length === 0 && <p className="text-muted text-sm mb-3">No domains yet.</p>}
         {s.domains.map((d) => <DomainCard key={d.domainId} s={s} d={d} reload={reload} />)}
         <form onSubmit={(e) => { e.preventDefault(); add.run(async () => { await api.addDomain(s.uuid, hostname, appPort ? Number(appPort) : null); setHostname(''); setAppPort(''); await reload() }) }} className="flex gap-2 items-end flex-wrap">
