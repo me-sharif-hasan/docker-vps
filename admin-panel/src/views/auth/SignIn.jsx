@@ -53,10 +53,17 @@ export default function SignIn() {
             {checking ? 'Checking...' : 'Sign In'}
           </button>
         </form>
-        {githubOn && (
+        {githubOn ? (
           <a href="/api/admin/auth/github/start" className="mt-3 block w-full rounded-xl border border-gray-200 py-3 text-center text-sm font-bold text-navy-700 transition hover:bg-gray-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5">
             Sign in with GitHub
           </a>
+        ) : (
+          <div className="mt-3">
+            <button type="button" disabled className="block w-full cursor-not-allowed rounded-xl border border-dashed border-gray-300 py-3 text-center text-sm font-bold text-gray-400 dark:border-white/10">
+              Sign in with GitHub
+            </button>
+            <p className="mt-1 text-center text-xs text-gray-500">Not set up on this server yet. Add the GitHub OAuth settings to enable it.</p>
+          </div>
         )}
         <button onClick={() => setMode(mode === 'named' ? 'key' : 'named')} className="mt-4 text-xs text-gray-500 underline">
           {mode === 'named' ? 'Use the shared admin key instead' : 'Use a named account'}
