@@ -125,6 +125,7 @@ const start = async () => {
     const persistedLabs = require('./lib/persisted-lab-lifecycle')
     require('./lib/platform/key-sync').register(persistedLabs)
     startBackgroundReconciliation()
+    if (process.env.SNI_ROUTER !== 'off') require('./lib/sni-router').start()
     // Host health: every two minutes once any extra machine exists or the
     // switch is on. A slow or dead host never blocks the others.
     const hostHealth = require('./lib/hosts/health')
