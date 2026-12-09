@@ -236,6 +236,14 @@ module.exports = async function adminPlatformRoutes (app) {
   serverAction('suspend', async (uuid, req) => { const r = await persistedLabs.suspendServer(uuid, req.admin.username); return { state: r.state } })
   serverAction('unsuspend', async (uuid) => { const r = persistedLabs.unsuspendServer(uuid); return { state: r.state } })
   serverAction('resume', async (uuid) => { await persistedLabs.adminResumeLab(uuid); return { done: true } })
+  // Power controls for outages. Same lifecycle calls the owner's panel uses; the
+  // lock stops two actions racing on one server.
+  serverAction('restart', async (uuid) => { await persistedLabs.restartServer(uuid); return { done: 'restarted' } })
+  serverAction('start', async (uuid) => { await persistedLabs.startServer(uuid); return { done: 'started' } })
+  serverAction('stop', async (uuid) => {
+    await persistedLabs.withServerLock(uuid, () => persistedLabs.stopPersistedLab(uuid))
+    return { done: 'stopped' }
+  })
   serverAction('backup', async (uuid) => { const r = await persistedLabs.backupNow(uuid); return { key: r.key, sizeBytes: r.sizeBytes } })
   serverAction('recreate', async (uuid) => { const r = await persistedLabs.recreateServer(uuid); return { rebuilt: r.rebuilt, backupKey: r.backupKey } })
   serverAction('verify-backup', async (uuid) => persistedLabs.verifyBackup(uuid))

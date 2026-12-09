@@ -21,7 +21,9 @@ export default function Fleet() {
               {s.state === 'suspended'
                 ? <Btn kind="ghost" onClick={() => act.run(() => api.fleetAction(s.uuid, 'unsuspend'))}>Unsuspend</Btn>
                 : <ConfirmButton label="Suspend" onConfirm={() => act.run(() => api.fleetAction(s.uuid, 'suspend'))} />}
-              <Btn kind="ghost" disabled={s.state === 'suspended'} onClick={() => act.run(() => api.fleetAction(s.uuid, 'resume'))}>Resume</Btn>
+              <Btn kind="ghost" disabled={s.state === 'suspended'} onClick={() => act.run(() => api.fleetAction(s.uuid, 'start'))}>Start</Btn>
+              <Btn kind="ghost" disabled={s.state === 'suspended'} onClick={() => act.run(() => api.fleetAction(s.uuid, 'restart'))}>Restart</Btn>
+              {s.state === 'running' && <ConfirmButton label="Stop" onConfirm={() => act.run(() => api.fleetAction(s.uuid, 'stop'))} />}
               <Btn kind="ghost" onClick={() => act.run(() => api.fleetAction(s.uuid, 'backup'))}>Back up</Btn>
               <Btn kind="ghost" onClick={() => act.run(() => api.fleetAction(s.uuid, 'verify-backup'))}>Verify backup</Btn>
             </span>])} />
