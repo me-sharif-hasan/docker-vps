@@ -24,7 +24,8 @@ podmanClient.exportContainerStream = () => {
   setImmediate(() => child.emit('close', exportExitCode))
   return child
 }
-podmanClient.podman = async (args) => { podmanCalls.push(args.join(' ')); return { stdout: '' } }
+let podmanHook = null
+podmanClient.podman = async (args) => { podmanCalls.push(args.join(' ')); if (podmanHook) podmanHook(args); return { stdout: '' } }
 podmanClient.importImage = async () => { if (importFail) throw new Error('bad archive') }
 podmanClient.createContainer = async (...args) => { created.push(args); return 'new-container' }
 podmanClient.waitForSshReady = async () => {}
@@ -56,7 +57,7 @@ function seed (extra = {}) {
 test.afterEach(() => {
   store.remove(DEVICE)
   containerStateResult = 'running'; exportExitCode = 0; listResult = []; downloadFail = new Set(); importFail = false
-  created.length = 0; podmanCalls.length = 0
+  created.length = 0; podmanCalls.length = 0; podmanHook = null
   settings.maintenanceMode = false; settings.salesPaused = false; settings.maxServers = null; settings.applyPlanLimits = false
   settings.subscriberDeviceIds = settings.subscriberDeviceIds.filter(id => id !== DEVICE)
   verifiedEntitlements.remove(DEVICE)
@@ -246,4 +247,38 @@ test('start hooks run after fresh start and after resume; a throwing hook does n
   containerStateResult = 'stopped'
   await provisionPersistedLab(DEVICE, UUID, 'ip')
   assert.deepEqual(seen, [UUID, UUID])
+})
+
+// ── emergency power actions ─────────────────────────────────────────────
+test('force stop never exports a snapshot, escalates to kill, and marks the server stopped', async () => {
+  seed()
+  const exportsBefore = uploadN
+  podmanHook = (args) => { if (args[0] === 'stop') throw new Error('hung') }
+  const r = await lifecycle.forceStopServer(UUID)
+  assert.equal(r.state, 'stopped')
+  assert.equal(uploadN, exportsBefore)
+  assert.deepEqual(podmanCalls, ['stop -t 10 c1', 'kill c1'])
+})
+
+test('force restart restarts a running server; a wedged one is killed and started again', async () => {
+  seed()
+  const ok = await lifecycle.forceRestartServer(UUID)
+  assert.equal(ok.state, 'running')
+  assert.deepEqual(podmanCalls, ['restart -t 10 c1'])
+
+  podmanCalls.length = 0
+  podmanHook = (args) => { if (args[0] === 'restart') throw new Error('hung'); if (args[0] === 'kill') containerStateResult = 'stopped' }
+  const again = await lifecycle.forceRestartServer(UUID)
+  assert.equal(again.state, 'running')
+  assert.deepEqual(podmanCalls, ['restart -t 10 c1', 'kill c1', `start lab-${UUID}`])
+})
+
+test('force restart brings a stopped server up, and a suspended one is refused', async () => {
+  seed()
+  containerStateResult = 'stopped'
+  const r = await lifecycle.forceRestartServer(UUID)
+  assert.equal(r.state, 'running')
+  seed({ state: 'suspended' })
+  await assert.rejects(lifecycle.forceRestartServer(UUID), /suspended/)
+  await assert.rejects(lifecycle.forceStopServer(UUID), /suspended/)
 })

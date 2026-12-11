@@ -207,3 +207,28 @@ test('a plan with no extra addresses refuses to add one', async () => {
   const res = await post(app, '/labs/app-server/subdomains/add', { deviceId: 'dev-free', uuid: OTHER, name: 'free-try', port: 80 })
   assert.ok([403, 404].includes(res.statusCode), String(res.statusCode))
 })
+
+test('power: owner can start, stop and restart; a stranger and bad actions cannot', async () => {
+  const app = await build()
+  seed('dev-pw', SRV)
+  const lifecycle = require('../lib/persisted-lab-lifecycle')
+  const calls = []
+  lifecycle.startServer = async (u) => { calls.push(['start', u]) }
+  lifecycle.forceStopServer = async (u) => { calls.push(['stop', u]) }
+  lifecycle.forceRestartServer = async (u) => { calls.push(['restart', u]) }
+  const base = { deviceId: 'dev-pw', uuid: SRV }
+  for (const action of ['start', 'stop', 'restart']) {
+    const res = await post(app, '/labs/app-server/power', { ...base, action })
+    assert.equal(res.statusCode, 200, action)
+    assert.equal(res.json().data.state, 'running')
+  }
+  assert.deepEqual(calls.map(c => c[0]), ['start', 'stop', 'restart'])
+  assert.equal((await post(app, '/labs/app-server/power', { ...base, action: 'reinstall' })).statusCode, 400)
+  assert.equal((await post(app, '/labs/app-server/power', { deviceId: 'dev-x', uuid: SRV, action: 'stop' })).statusCode, 404)
+  lifecycle.forceStopServer = async () => { throw new Error('podman stop abc: exploded') }
+  const failed = await post(app, '/labs/app-server/power', { ...base, action: 'stop' })
+  assert.equal(failed.statusCode, 400)
+  assert.ok(!/podman/.test(failed.body))
+  lifecycle.forceStopServer = async () => { throw new Error('Another operation is already running on this server. Try again in a minute.') }
+  assert.equal((await post(app, '/labs/app-server/power', { ...base, action: 'stop' })).statusCode, 409)
+})

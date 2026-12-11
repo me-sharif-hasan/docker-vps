@@ -11,6 +11,7 @@ const instanceNames = require('../lib/platform/instance-names')
 const google = require('../lib/platform/google-identity')
 const audit = require('../lib/platform/audit')
 const svc = require('../lib/platform/service')
+const lifecycle = require('../lib/persisted-lab-lifecycle')
 const subdomains = require('../lib/platform/subdomains')
 
 // What the app needs for its App Server screens. Under /labs/*, so the
@@ -104,6 +105,29 @@ module.exports = async function appServerRoutes (app) {
     subdomains.remove(b.uuid, b.name)
     note(account, 'subdomain.remove')
     return { removed: true }
+  })
+
+  // Start / stop / restart from the app, for when the server hangs or ssh is
+  // dead. Same two secrets as every account change (device id + server uuid).
+  app.post('/labs/app-server/power', {
+    config: limit(6),
+    schema: body({ action: { type: 'string', enum: ['start', 'stop', 'restart'] } }, ['action'])
+  }, async (request, reply) => {
+    const account = ownedAccount(request, reply)
+    if (!account) return reply
+    const { uuid, action } = request.body
+    try {
+      if (action === 'start') await lifecycle.startServer(uuid)
+      else if (action === 'stop') await lifecycle.forceStopServer(uuid)
+      else await lifecycle.forceRestartServer(uuid)
+      note(account, `server.${action}`)
+      const record = savedServer(request.body.deviceId)
+      return ok({ state: record ? record.state : 'unknown' })
+    } catch (err) {
+      request.log.warn({ err, action }, 'power action failed')
+      if (/^Another operation|is suspended/.test(err.message)) return reply.code(409).send({ success: false, error: err.message })
+      return reply.code(err.statusCode || 400).send({ success: false, error: 'The server could not be ' + (action === 'start' ? 'started' : action === 'stop' ? 'stopped' : 'restarted') + '. Try again in a minute.' })
+    }
   })
 
   app.post('/labs/panel/account', { config: limit(30), schema: body({}, []) }, async (request, reply) => {
