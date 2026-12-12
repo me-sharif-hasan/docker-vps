@@ -134,6 +134,7 @@ const start = async () => {
     const checkHosts = () => { if (hostsStore.all().length || require('./settings').settings.hostsEnabled) hostHealth.checkAll().catch(err => app.log.error(err)) }
     setTimeout(checkHosts, 20 * 1000).unref()
     setInterval(checkHosts, 2 * 60 * 1000).unref()
+    require('./lib/platform/watch').start()
     require('./lib/platform/sweeps').start(15 * 60 * 1000, {
       deleteSaved: (uuid) => persistedLabs.forceDeletePersistedLab(uuid),
       deleteLab: (uuid) => require('./container-manager').destroyContainer(uuid)

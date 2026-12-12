@@ -110,6 +110,10 @@ module.exports = async function labsRoutes(app) {
         : 500
 
       if (statusCode === 500) request.log.error(err)
+      if (statusCode >= 500) {
+        const code = statusCode === 503 ? 'no capacity' : 'it failed'
+        require('../lib/platform/outbound').alert({ title: 'ServerKit Labs', message: `🔴 A user could not get a server: ${code}.\n${String(err.message).slice(0, 300)}` })
+      }
       return reply.code(statusCode).send({
         success: false,
         error: err.message,
