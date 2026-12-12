@@ -27,6 +27,7 @@ import Ops from '../views/platform/Ops'
 import Audit from '../views/platform/Audit'
 import Tickets from '../views/platform/Tickets'
 import Admins from '../views/platform/Admins'
+import Recovery from '../views/platform/Recovery'
 
 const pages = {
   '/': Dashboard,
@@ -46,6 +47,7 @@ const pages = {
   '/abuse': Abuse,
   '/domains': Domains,
   '/ops': Ops,
+  '/recovery': Recovery,
   '/audit': Audit,
   '/tickets': Tickets,
   '/admins': Admins

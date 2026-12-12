@@ -1,5 +1,7 @@
 'use strict'
 
+require('./lib/load-env').loadEnv()
+
 const path = require('path')
 const Fastify = require('fastify')
 const cors = require('@fastify/cors')
@@ -107,6 +109,7 @@ app.register(entitlementRoutes)
 app.register(adminRoutes)
 app.register(panelRoutes)
 app.register(adminPlatformRoutes)
+app.register(require('./routes/dr-routes'))
 app.register(publicPlatformRoutes)
 app.register(adminHostsRoutes)
 app.register(adminDeviceRoutes)
