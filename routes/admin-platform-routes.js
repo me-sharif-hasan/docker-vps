@@ -15,6 +15,7 @@ const github = require('../lib/platform/github-sso')
 const { requireRole, authenticate } = require('../lib/platform/admin-guard')
 const accounts = require('../lib/platform/accounts')
 const plans = require('../lib/platform/plans')
+const placement = require('../lib/hosts/placement')
 const forwards = require('../lib/platform/forwards')
 const domains = require('../lib/platform/domains')
 const customerIp = require('../lib/platform/customer-ip')
@@ -249,13 +250,24 @@ module.exports = async function adminPlatformRoutes (app) {
   serverAction('recreate', async (uuid) => { const r = await persistedLabs.recreateServer(uuid); return { rebuilt: r.rebuilt, backupKey: r.backupKey } })
   serverAction('verify-backup', async (uuid) => persistedLabs.verifyBackup(uuid))
 
+  // A paid plan is only saved if some machine could actually run it.
+  function assertHostable (plan) {
+    if (plan.kind === 'lab' || plan.active === false) return
+    const need = { cpuCores: Number(plan.cpuCores), memoryMb: Number(plan.memoryMb) }
+    if (!(need.cpuCores > 0 && need.memoryMb > 0) || placement.anyHostFits(need)) return
+    throw new Error(`No machine can run a server with ${need.cpuCores} CPU and ${need.memoryMb} MB. Add or switch on a bigger host first.`)
+  }
+
   // ── plans (A3) ───────────────────────────────────────────────────────
   app.get('/api/admin/plans', viewer, async () => ok(plans.list()))
   app.post('/api/admin/plans', owner, async (request, reply) => {
-    try { const p = plans.create(request.body || {}); note(request, 'plan.create', p.planId); return ok(p) } catch (err) { return bad(reply, err) }
+    try { assertHostable(request.body || {}); const p = plans.create(request.body || {}); note(request, 'plan.create', p.planId); return ok(p) } catch (err) { return bad(reply, err) }
   })
   app.patch('/api/admin/plans/:planId', owner, async (request, reply) => {
-    try { const p = plans.update(request.params.planId, request.body || {}); note(request, 'plan.update', p.planId, request.body); return ok(p) } catch (err) { return bad(reply, err) }
+    try {
+      const current = plans.get(request.params.planId)
+      if (current) assertHostable({ ...current, ...request.body })
+      const p = plans.update(request.params.planId, request.body || {}); note(request, 'plan.update', p.planId, request.body); return ok(p) } catch (err) { return bad(reply, err) }
   })
   app.delete('/api/admin/plans/:planId', owner, async (request, reply) => {
     try { plans.remove(request.params.planId); note(request, 'plan.remove', request.params.planId); return ok({ removed: true }) } catch (err) { return bad(reply, err) }
@@ -396,7 +408,7 @@ module.exports = async function adminPlatformRoutes (app) {
 
   // ── operations (A9) ──────────────────────────────────────────────────
   app.get('/api/admin/ops', viewer, async () => ok({
-    switches: { maintenanceMode: settings.maintenanceMode, salesPaused: settings.salesPaused, maxServers: settings.maxServers, applyPlanLimits: settings.applyPlanLimits, portForwardingEnforced: settings.portForwardingEnforced, domainRoutingEnabled: settings.domainRoutingEnabled, udpRequestsOpen: settings.udpRequestsOpen, accountDeletionSweepEnabled: settings.accountDeletionSweepEnabled, backupVerifyEnabled: settings.backupVerifyEnabled },
+    switches: { maintenanceMode: settings.maintenanceMode, salesPaused: settings.salesPaused, maxServers: settings.maxServers, ramOversell: settings.ramOversell, applyPlanLimits: settings.applyPlanLimits, portForwardingEnforced: settings.portForwardingEnforced, domainRoutingEnabled: settings.domainRoutingEnabled, udpRequestsOpen: settings.udpRequestsOpen, accountDeletionSweepEnabled: settings.accountDeletionSweepEnabled, backupVerifyEnabled: settings.backupVerifyEnabled },
     config: { sitesDomain: settings.sitesDomain, panelDomain: settings.panelDomain, publicIp: settings.publicIp, forwardPortStart: settings.forwardPortStart, forwardPortEnd: settings.forwardPortEnd, backupIntervalHours: settings.backupIntervalHours, backupRetention: settings.backupRetention, accountDeletionDelayDays: settings.accountDeletionDelayDays, maxDomainsPerServer: settings.maxDomainsPerServer, requireDeviceHeader: settings.requireDeviceHeader },
     announcements: notifications.allAnnouncements(),
     customerIp: { current: customerIp.current(settings), configured: settings.customerIp, previous: customerIp.previous(settings) },
@@ -412,6 +424,10 @@ module.exports = async function adminPlatformRoutes (app) {
     const changes = {}
     try {
       for (const k of BOOLS) if (k in body) { if (typeof body[k] !== 'boolean') throw new Error(`${k} must be true or false`); changes[k] = body[k] }
+      if ('ramOversell' in body) {
+        if (typeof body.ramOversell !== 'number' || !(body.ramOversell >= 1 && body.ramOversell <= 10)) throw new Error('ramOversell must be a number from 1 to 10')
+        changes.ramOversell = body.ramOversell
+      }
       if ('maxServers' in body) {
         if (body.maxServers !== null && (!Number.isInteger(body.maxServers) || body.maxServers < 1)) throw new Error('maxServers must be a whole number or null')
         changes.maxServers = body.maxServers

@@ -14,7 +14,7 @@ const SWITCHES = [
   ['backupVerifyEnabled', 'Verify backups weekly', 'Downloads and reads each backup. Costs storage egress.'],
   ['requireDeviceHeader', 'Require device header on /labs/:id', 'Leave off until the app sends it, or lab status calls will fail.']
 ]
-const NUMBERS = [['maxServers', 'Max saved servers (empty = no cap)'], ['backupIntervalHours', 'Backup interval (h)'], ['backupRetention', 'Backups kept'], ['accountDeletionDelayDays', 'Deletion wait (days)'], ['maxDomainsPerServer', 'Own domains per server'], ['forwardPortStart', 'Forward port range start'], ['forwardPortEnd', 'Forward port range end']]
+const NUMBERS = [['maxServers', 'Max saved servers (empty = no cap)'], ['ramOversell', 'RAM oversell (1 = never promise more than a machine has)'], ['backupIntervalHours', 'Backup interval (h)'], ['backupRetention', 'Backups kept'], ['accountDeletionDelayDays', 'Deletion wait (days)'], ['maxDomainsPerServer', 'Own domains per server'], ['forwardPortStart', 'Forward port range start'], ['forwardPortEnd', 'Forward port range end']]
 const TEXT = [['sitesDomain', 'Sites domain (CNAME target)'], ['panelDomain', 'Panel domain'], ['publicIp', 'Public IP']]
 
 const EMPTY = { title: '', body: '', level: 'info', audience: 'all', days: '' }

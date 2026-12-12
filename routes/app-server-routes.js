@@ -49,9 +49,12 @@ module.exports = async function appServerRoutes (app) {
     const id = request.query.deviceId
     const entitlement = computeEntitlement({ deviceId: id, settings, verifiedEntitlement: verifiedEntitlements.get(id) })
     const record = savedServer(id)
+    const subscribed = entitlement.persisted || entitlement.tier === Tier.SUBSCRIBER
+    const room = !!record || lifecycle.canSellServer()
     return ok({
-      subscribed: entitlement.persisted || entitlement.tier === Tier.SUBSCRIBER,
-      available: !!settings.persistedLabsEnabled,
+      subscribed,
+      // With no room, stop selling; someone who already paid keeps the button to retry.
+      available: !!settings.persistedLabsEnabled && (subscribed || room),
       server: record ? (() => { const name = instanceNames.nameFor(record.uuid); return { uuid: record.uuid, state: record.state, name, subdomain: settings.sitesDomain ? `${name}.${settings.sitesDomain}` : null } })() : null
     })
   })

@@ -109,9 +109,12 @@ module.exports = async function labsRoutes(app) {
         : err.message.includes('already exists') ? 409
         : 500
 
+      if (statusCode === 500) request.log.error(err)
       return reply.code(statusCode).send({
         success: false,
-        error: err.message
+        error: err.message,
+        // The app says these in the reader's language.
+        ...(statusCode === 503 ? { code: 'no_capacity' } : statusCode === 500 ? { code: 'create_failed' } : {})
       })
     }
   })

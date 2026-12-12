@@ -72,6 +72,8 @@ function applyDefaults (loaded) {
   // IP Proxy WireGuard hub). OFF by default: with it off every server is placed
   // on the master exactly as before, whatever hosts are registered.
   if (typeof loaded.hostsEnabled !== 'boolean') loaded.hostsEnabled = false
+  // How many times its own RAM a machine may promise to servers (limits are ceilings).
+  if (typeof loaded.ramOversell !== 'number' || loaded.ramOversell < 1 || loaded.ramOversell > 10) loaded.ramOversell = 2
   if (loaded.masterCapacity !== null && (!Number.isInteger(loaded.masterCapacity) || loaded.masterCapacity < 1)) loaded.masterCapacity = null
   // Where lab traffic LEAVES from on extra hosts: 'all' = every lab through the
   // IP Proxy, 'free' = only free labs (saved servers leave directly), 'open' =
