@@ -75,3 +75,12 @@ test('add, set password, order, approve', async () => {
   assert.equal(ended.data.status, 'ended')
   assert.ok(!settings.subscriberDeviceIds.includes(approved.data.deviceId))
 })
+
+test('an owner whose plan ended cannot start the server again', async () => {
+  const persistedStore = require('../lib/persisted-lab-store')
+  const lifecycle = require('../lib/persisted-lab-lifecycle')
+  persistedStore.set('lapsed-device', { deviceId: 'lapsed-device', uuid: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', state: 'reclaim_grace' })
+  assert.throws(() => lifecycle.assertPlanActive('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'), /plan has ended/)
+  settings.subscriberDeviceIds.push('lapsed-device')
+  assert.doesNotThrow(() => lifecycle.assertPlanActive('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'))
+})

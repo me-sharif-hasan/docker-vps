@@ -17,6 +17,7 @@ const lifecycle = require('../lib/persisted-lab-lifecycle')
 const { freeze } = require('../lib/json-store')
 const { writeArchive, readArchive, checkPassphrase } = require('../lib/dr/archive')
 const platform = require('../lib/dr/platform')
+const nightly = require('../lib/dr/nightly')
 const servers = require('../lib/dr/servers')
 
 const IDLE_MS = 20 * 60 * 1000
@@ -88,6 +89,24 @@ module.exports = async function drRoutes (app, options) {
     git.stdout.pipe(reply.raw, { end: false })
     git.on('error', () => reply.raw.destroy())
     git.on('close', code => code === 0 ? reply.raw.end() : reply.raw.destroy())
+  })
+
+  // ── nightly cloud copy of the platform data ─────────────────────────
+  app.get('/api/admin/dr/nightly', owner, async () => ok(nightly.status()))
+  app.post('/api/admin/dr/nightly', owner, async (request, reply) => {
+    const { passphrase, off } = request.body || {}
+    try {
+      if (off === true) {
+        nightly.turnOff()
+        note(request, 'dr.nightly_off')
+      } else {
+        if (passphrase) nightly.turnOn(passphrase)
+        // At once, so a wrong storage setting is seen now and not tomorrow.
+        await nightly.run()
+        note(request, 'dr.nightly_run')
+      }
+      return ok(nightly.status())
+    } catch (err) { return bad(reply, err) }
   })
 
   // ── restore ──────────────────────────────────────────────────────────

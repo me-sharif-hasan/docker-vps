@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Btn, Panel, Rows, Err, Ok, inputCls } from '../../components/kit'
 import ConfirmButton from '../../components/ConfirmButton'
 import { formatBytes } from '../../utils/format'
-import { saveTo, restoreFile, listServers, releaseServer } from '../../utils/recovery'
+import { saveTo, restoreFile, listServers, releaseServer, nightlyStatus, nightlySet } from '../../utils/recovery'
 
 const canSave = typeof window.showDirectoryPicker === 'function'
 const isPlatform = (file) => file.name.startsWith('serverkit-platform-')
@@ -12,14 +12,94 @@ function Passphrase({ value, onChange, children }) {
   return <input className={inputCls} type="password" autoComplete="off" minLength={10} placeholder={children} aria-label={children} value={value} onChange={(e) => onChange(e.target.value)} />
 }
 
-function Progress({ items }) {
-  if (!items.length) return null
+const clock = (ms) => {
+  const s = Math.max(0, Math.round(ms / 1000))
+  return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`
+}
+
+/* Downloads estimate the total from the last backup; uploads know it. */
+function Bar({ item }) {
+  const finished = item.status === 'Done'
+  const percent = finished ? 100 : item.total && item.bytes ? Math.min(99, Math.floor((item.bytes / item.total) * 100)) : null
+  const working = !finished && item.status !== 'Waiting' && item.status !== 'Failed'
+  if (percent === null && !working) return '-'
   return (
-    <Rows head={['File', 'Status', 'Size']} rows={items.map((i) => [
-      i.label,
-      <span key="s" className={i.status === 'Failed' ? 'text-red-500' : i.status === 'Done' ? 'text-green-600' : ''}>{i.status}{i.error ? `: ${i.error}` : ''}</span>,
-      i.bytes ? formatBytes(i.bytes) : '-'
-    ])} />
+    <span className="flex items-center gap-2">
+      <span role="progressbar" aria-valuenow={percent ?? undefined} aria-valuemin={0} aria-valuemax={100} className="h-2 w-32 overflow-hidden rounded-full bg-gray-200 dark:bg-white/10">
+        <span className={`block h-full rounded-full ${finished ? 'bg-green-500' : 'bg-brand-500'} ${percent === null || percent === 99 ? 'animate-pulse' : ''}`} style={{ width: `${percent ?? 100}%` }} />
+      </span>
+      {percent !== null && <span className="text-xs">{item.approximate && !finished ? '~' : ''}{percent}%</span>}
+    </span>
+  )
+}
+
+function Progress({ items }) {
+  // The clock has to move even while nothing arrives.
+  const [, tick] = useState(0)
+  const running = items.some((i) => i.startedAt && !i.endedAt)
+  useEffect(() => {
+    if (!running) return undefined
+    const timer = setInterval(() => tick((n) => n + 1), 1000)
+    return () => clearInterval(timer)
+  }, [running])
+  if (!items.length) return null
+  const done = items.filter((i) => i.status === 'Done').length
+  return (
+    <>
+      <p className="mb-2 text-sm text-gray-500 dark:text-gray-400">{done} of {items.length} finished</p>
+      <Rows head={['File', 'Status', 'Progress', 'Size', 'Speed', 'Time']} rows={items.map((i) => {
+        const took = i.startedAt ? (i.endedAt || Date.now()) - i.startedAt : 0
+        return [
+          i.label,
+          <span key="s" className={i.status === 'Failed' ? 'text-red-500' : i.status === 'Done' ? 'text-green-600' : ''}>{i.status}{i.error ? `: ${i.error}` : ''}</span>,
+          <Bar key="b" item={i} />,
+          i.bytes ? `${formatBytes(i.bytes)}${i.total && i.status !== 'Done' ? ` of ${i.approximate ? '~' : ''}${formatBytes(i.total)}` : ''}` : '-',
+          i.bytes && took > 1000 && !i.endedAt ? `${formatBytes(i.bytes / (took / 1000))}/s` : '-',
+          i.startedAt ? clock(took) : '-'
+        ]
+      })} />
+    </>
+  )
+}
+
+/* The platform data also goes to cloud storage every night, by itself. */
+function Nightly() {
+  const [state, setState] = useState(null)
+  const [phrase, setPhrase] = useState('')
+  const [again, setAgain] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => { nightlyStatus().then(setState).catch((e) => setError(e.message)) }, [])
+  const send = async (body) => {
+    setBusy(true); setError('')
+    try { setState(await nightlySet(body)); setPhrase(''); setAgain('') } catch (e) { setError(e.message); nightlyStatus().then(setState).catch(() => {}) }
+    setBusy(false)
+  }
+  const turnOn = () => {
+    if (phrase.length < 10) return setError('Choose a passphrase of at least 10 characters.')
+    if (phrase !== again) return setError('The two passphrases are not the same.')
+    return send({ passphrase: phrase })
+  }
+  return (
+    <Panel title="Nightly cloud copy"
+      hint="Accounts, purchases, plans, settings and secrets, encrypted and put in your backup storage once a day. The last 14 are kept, under platform-backups. Restore one below like any other platform file."
+      note={state?.on ? `On. Last copy: ${state.lastAt ? new Date(state.lastAt).toLocaleString() : 'not yet'}.` : 'Off. If this machine dies, you only have the files you downloaded yourself.'}>
+      <Err>{error || (state?.lastError ? `Last try failed: ${state.lastError}` : '')}</Err>
+      {state?.on ? (
+        <div className="flex flex-wrap gap-2">
+          <Btn disabled={busy} onClick={() => send({})}>Copy now</Btn>
+          <ConfirmButton label="Turn off" onConfirm={() => send({ off: true })} />
+        </div>
+      ) : (
+        <>
+          <div className="mb-3 grid grid-cols-1 gap-2 md:grid-cols-2">
+            <Passphrase value={phrase} onChange={setPhrase}>passphrase for the nightly copy</Passphrase>
+            <Passphrase value={again} onChange={setAgain}>the same passphrase again</Passphrase>
+          </div>
+          <Btn disabled={busy || !state} onClick={turnOn}>Turn on</Btn>
+        </>
+      )}
+    </Panel>
   )
 }
 
@@ -69,21 +149,21 @@ export default function Recovery() {
 
     const jobs = [
       ...(extras.platform ? [{ label: 'Accounts, purchases, settings and secrets', path: '/api/admin/dr/export/platform', passphrase, name: 'serverkit-platform.skdr' }] : []),
-      ...targets.map((s) => ({ label: label(s), path: `/api/admin/dr/export/server/${s.uuid}`, passphrase, name: `serverkit-server-${s.uuid.slice(0, 8)}.skdr` })),
+      ...targets.map((s) => ({ label: label(s), total: s.estimatedBytes, path: `/api/admin/dr/export/server/${s.uuid}`, passphrase, name: `serverkit-server-${s.uuid.slice(0, 8)}.skdr` })),
       ...(extras.source ? [{ label: 'Source code', path: '/api/admin/dr/export/source', name: 'serverkit-source.tar.gz' }] : [])
     ]
-    setSaved(jobs.map((j) => ({ label: j.label, status: 'Waiting' })))
+    setSaved(jobs.map((j) => ({ label: j.label, total: j.total, approximate: true, status: 'Waiting' })))
     setBusy(true)
     const update = patch(setSaved)
     let failed = 0
     for (const [i, job] of jobs.entries()) {
-      update(i, { status: 'Downloading' })
+      update(i, { status: 'Server is preparing', startedAt: Date.now() })
       try {
-        const result = await saveTo(folder, job, (bytes) => update(i, { bytes }))
-        update(i, { status: 'Done', bytes: result.bytes })
+        const result = await saveTo(folder, job, (bytes) => update(i, { bytes, status: 'Server is packing and sending' }))
+        update(i, { status: 'Done', bytes: result.bytes, endedAt: Date.now() })
       } catch (e) {
         failed += 1
-        update(i, { status: 'Failed', error: e.message })
+        update(i, { status: 'Failed', error: e.message, endedAt: Date.now() })
       }
     }
     setBusy(false)
@@ -98,18 +178,18 @@ export default function Recovery() {
     if (platform.length > 1) return setError('Choose only one platform file, the newest.')
     // The service restarts after the platform file, so it goes on its own.
     const queue = platform.length ? platform : files
-    setRestored(queue.map((f) => ({ label: f.name, status: 'Waiting' })))
+    setRestored(queue.map((f) => ({ label: f.name, total: f.size, status: 'Waiting' })))
     setBusy(true)
     const update = patch(setRestored)
     let failed = 0
     for (const [i, file] of queue.entries()) {
-      update(i, { status: 'Uploading' })
+      update(i, { status: 'Uploading', startedAt: Date.now() })
       try {
-        await restoreFile(file, { passphrase: openWith, replace }, (bytes) => update(i, { bytes, status: bytes >= file.size ? 'Restoring' : 'Uploading' }))
-        update(i, { status: 'Done' })
+        await restoreFile(file, { passphrase: openWith, replace }, (bytes) => update(i, { bytes, status: bytes >= file.size ? 'Server is unpacking' : 'Uploading' }))
+        update(i, { status: 'Done', endedAt: Date.now() })
       } catch (e) {
         failed += 1
-        update(i, { status: 'Failed', error: e.message })
+        update(i, { status: 'Failed', error: e.message, endedAt: Date.now() })
       }
     }
     setBusy(false)
@@ -124,6 +204,8 @@ export default function Recovery() {
     <div className="space-y-5">
       <Err>{error}</Err>
       <Ok>{message}</Ok>
+
+      <Nightly />
 
       <Panel title="Back up to this computer"
         hint="Disks are streamed straight here and never stored on the server. Files are encrypted with your passphrase."

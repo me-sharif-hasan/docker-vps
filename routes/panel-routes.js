@@ -206,6 +206,7 @@ module.exports = async function panelRoutes (app) {
         return ok({ uuid, done: 'ended' })
       }
 
+      if (action !== 'stop') persistedLabs.assertPlanActive(uuid)
       if (action === 'start') { await persistedLabs.startServer(uuid); note(request, 'server.start', uuid); return ok({ uuid, done: 'started' }) }
       if (action === 'stop') { await persistedLabs.stopPersistedLab(uuid); note(request, 'server.stop', uuid); return ok({ uuid, done: 'stopped' }) }
       if (action === 'restart') { await persistedLabs.restartServer(uuid); note(request, 'server.restart', uuid); return ok({ uuid, done: 'restarted' }) }
@@ -278,6 +279,7 @@ module.exports = async function panelRoutes (app) {
     try {
       const b = await resolveBackup(server, request.body.id)
       if (!b) return notFound(reply, 'Backup')
+      persistedLabs.assertPlanActive(server.uuid)
       await persistedLabs.restoreBackup(server.uuid, b.key)
       note(request, 'backup.restore', server.uuid, { backup: backupId(b) })
       return ok({ restored: true })

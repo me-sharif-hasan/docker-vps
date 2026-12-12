@@ -19,7 +19,7 @@ function deps({ sessions = [], persisted = null } = {}) {
 
 test('lists only this device\'s free labs', () => {
   const d = deps({ sessions: [
-    { uuid: UUID_A, deviceId: 'me', sshPort: 32001, createdAt: now - 1000, expiresAt: now + 60000, privateKey: 'SECRET', containerId: 'c1', projectId: 7 },
+    { uuid: UUID_A, deviceId: 'me', sshPort: 32001, createdAt: now - 1000, expiresAt: now + 60000, privateKey: 'SECRET', containerId: 'ctr-one', projectId: 7 },
     { uuid: UUID_B, deviceId: 'other', sshPort: 32002, expiresAt: now + 60000 }
   ] })
   const servers = listServersForDevice('me', d)
@@ -32,10 +32,10 @@ test('lists only this device\'s free labs', () => {
 test('responses never contain keys, container ids or project ids', () => {
   const d = deps({
     sessions: [{ uuid: UUID_A, deviceId: 'me', sshPort: 32001, expiresAt: now + 1, privateKey: 'SECRET', publicKey: 'PUB', containerId: 'c1', projectId: 7 }],
-    persisted: { uuid: UUID_B, deviceId: 'me', state: 'running', sshPort: 32002, privateKey: 'SECRET2', containerId: 'c2', projectId: 8, snapshotKey: 'k' }
+    persisted: { uuid: UUID_B, deviceId: 'me', state: 'running', sshPort: 32002, privateKey: 'SECRET2', containerId: 'ctr-two', projectId: 8, snapshotKey: 'k' }
   })
   const json = JSON.stringify(listServersForDevice('me', d))
-  for (const leak of ['SECRET', 'PUB', 'c1', 'c2', 'projectId', 'containerId', 'snapshotKey', 'privateKey']) {
+  for (const leak of ['SECRET', 'PUB', 'ctr-one', 'ctr-two', 'projectId', 'containerId', 'snapshotKey', 'privateKey']) {
     assert.ok(!json.includes(leak), `leaked ${leak}`)
   }
 })

@@ -113,5 +113,7 @@ export async function restoreFile(file, { passphrase, replace }, onProgress) {
   }
 }
 
+export const nightlyStatus = () => call('/api/admin/dr/nightly')
+export const nightlySet = (body) => call('/api/admin/dr/nightly', { method: 'POST', json: body })
 export const listServers = () => call('/api/admin/dr/servers').then((d) => d.servers)
 export const releaseServer = (uuid) => call(`/api/admin/dr/release/${uuid}`, { method: 'POST' })

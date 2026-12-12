@@ -165,6 +165,7 @@ module.exports = async function appServerRoutes (app) {
     if (!account) return reply
     const { uuid, action } = request.body
     try {
+      if (action !== 'stop') lifecycle.assertPlanActive(uuid)
       if (action === 'start') await lifecycle.startServer(uuid)
       else if (action === 'stop') await lifecycle.forceStopServer(uuid)
       else await lifecycle.forceRestartServer(uuid)
@@ -173,7 +174,7 @@ module.exports = async function appServerRoutes (app) {
       return ok({ state: record ? record.state : 'unknown' })
     } catch (err) {
       request.log.warn({ err, action }, 'power action failed')
-      if (/^Another operation|is suspended/.test(err.message)) return reply.code(409).send({ success: false, error: err.message })
+      if (/^Another operation|is suspended|plan has ended/.test(err.message)) return reply.code(409).send({ success: false, error: err.message })
       return reply.code(err.statusCode || 400).send({ success: false, error: 'The server could not be ' + (action === 'start' ? 'started' : action === 'stop' ? 'stopped' : 'restarted') + '. Try again in a minute.' })
     }
   })

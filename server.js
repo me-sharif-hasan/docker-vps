@@ -55,6 +55,16 @@ app.register(fastifyStatic, {
 })
 app.get('/dashboard', (request, reply) => reply.redirect('/dashboard/'))
 
+// No framing of the dashboards by other sites, no content-type guessing, and
+// HTTPS only from now on. Not includeSubDomains: users' sites live on those.
+app.addHook('onRequest', async (_request, reply) => {
+  reply.header('X-Frame-Options', 'SAMEORIGIN')
+  reply.header('Content-Security-Policy', "frame-ancestors 'self'")
+  reply.header('X-Content-Type-Options', 'nosniff')
+  reply.header('Referrer-Policy', 'strict-origin-when-cross-origin')
+  reply.header('Strict-Transport-Security', 'max-age=15552000')
+})
+
 // Temporary (302), so changing the panel domain takes effect at once.
 const panelAddress = require('./lib/platform/panel-address')
 app.addHook('onRequest', async (request, reply) => {
