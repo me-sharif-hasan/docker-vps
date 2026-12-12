@@ -172,3 +172,41 @@ test('a passthrough address pipes the TLS bytes through the relay; a failing rel
   assert.equal(await viaRouter(broken, hello), 'page')
   lab.close(); page.close()
 })
+
+test('a fallback connection is short lived, so a reused one cannot keep showing the page', async () => {
+  const page = await listen((s) => { s.on('error', () => {}); s.on('data', () => s.write('parked')) })
+  const stopped = {
+    domain: () => 'example.link',
+    uuidFor: () => 'u1',
+    record: () => ({ sshPort: 32100, state: 'stopped' }),
+    fallback: { host: '127.0.0.1', port: page.address().port },
+    fallbackMaxMs: 100
+  }
+
+  // viaRouter resolves only when the router closes the connection
+  assert.equal(await viaRouter(stopped, await clientHello('quiet-otter.example.link')), 'parked')
+  page.close()
+})
+
+test('a managed address keeps its connection, the edge proxy decides each request there', async () => {
+  const page = await listen((s) => { s.on('error', () => {}); s.on('data', () => s.write('served')) })
+  const d = {
+    domain: () => 'example.link',
+    uuidFor: () => null,
+    record: () => null,
+    extra: () => ({ mode: 'managed' }),
+    fallback: { host: '127.0.0.1', port: page.address().port },
+    fallbackMaxMs: 100
+  }
+  const srv = router.createServer(d)
+  await new Promise(r => srv.listen(0, '127.0.0.1', r))
+  const hello = await clientHello('my-app.example.link')
+  let closed = false
+  const c = net.connect(srv.address().port, '127.0.0.1', () => c.write(hello))
+  c.on('data', () => {})
+  c.on('close', () => { closed = true })
+
+  await new Promise(r => setTimeout(r, 400))
+  assert.equal(closed, false)
+  c.destroy(); srv.close(); page.close()
+})
