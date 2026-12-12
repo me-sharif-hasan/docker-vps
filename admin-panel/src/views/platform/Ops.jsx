@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from '../../api/client'
+import UserPicker from '../../components/UserPicker'
 import usePolling from '../../hooks/usePolling'
 import { Btn, Panel, Rows, Err, Ok, inputCls, useDo, when } from '../../components/kit'
 
@@ -17,7 +18,7 @@ const SWITCHES = [
 const NUMBERS = [['maxServers', 'Max saved servers (empty = no cap)'], ['ramOversell', 'RAM oversell (1 = never promise more than a machine has)'], ['backupIntervalHours', 'Backup interval (h)'], ['backupRetention', 'Backups kept'], ['accountDeletionDelayDays', 'Deletion wait (days)'], ['maxDomainsPerServer', 'Own domains per server'], ['forwardPortStart', 'Forward port range start'], ['forwardPortEnd', 'Forward port range end']]
 const TEXT = [['sitesDomain', 'Sites domain (CNAME target)'], ['panelDomain', 'Panel domain'], ['publicIp', 'Public IP']]
 
-const EMPTY = { title: '', body: '', level: 'info', audience: 'all', days: '' }
+const EMPTY = { title: '', body: '', level: 'info', audience: 'all', days: '', user: '' }
 
 export default function Ops() {
   const { data, error, refresh } = usePolling(api.ops, 20000)
@@ -57,12 +58,13 @@ export default function Ops() {
           <input className={`${inputCls} md:col-span-4`} placeholder="message" maxLength={1000} value={ann.body} onChange={(e) => setAnn({ ...ann, body: e.target.value })} />
           <select aria-label="Level" className={inputCls} value={ann.level} onChange={(e) => setAnn({ ...ann, level: e.target.value })}><option>info</option><option>warning</option><option>maintenance</option><option>urgent</option></select>
           <select aria-label="Who sees it" className={`${inputCls} md:col-span-2`} value={ann.audience} onChange={(e) => setAnn({ ...ann, audience: e.target.value })}>
-            <option value="all">Everyone</option><option value="subscribers">Users with a saved server</option><option value="domains">Users with their own domain</option>
+            <option value="all">Everyone</option><option value="subscribers">Users with a saved server</option><option value="domains">Users with their own domain</option><option value="one">One user</option>
           </select>
           <input className={`${inputCls} md:col-span-2`} type="number" min="1" max="365" placeholder="show for days (empty = until removed)" value={ann.days} onChange={(e) => setAnn({ ...ann, days: e.target.value })} />
+          {ann.audience === 'one' && <UserPicker className="md:col-span-4" value={ann.user} onChange={(user) => setAnn((v) => ({ ...v, user }))} />}
           <Btn onClick={() => act.run(async () => { await api.announce({ ...ann, days: ann.days || null }); setAnn(EMPTY) })}>Publish</Btn>
         </div>
-        <Rows head={['Title', 'Message', 'Level', 'Who', 'By', 'When', 'Until', '']} empty="No notices." rows={(data.announcements || []).map((a) => [a.title, a.body, a.level, a.audience || 'all', a.createdBy, when(a.createdAt), a.expiresAt ? when(a.expiresAt) : 'removed', <Btn key="r" kind="danger" onClick={() => act.run(() => api.removeAnnouncement(a.id))}>Remove</Btn>])} />
+        <Rows head={['Title', 'Message', 'Level', 'Who', 'By', 'When', 'Until', '']} empty="No notices." rows={(data.announcements || []).map((a) => [a.title, a.body, a.level, a.audience === 'one' ? a.user : a.audience || 'all', a.createdBy, when(a.createdAt), a.expiresAt ? when(a.expiresAt) : 'removed', <Btn key="r" kind="danger" onClick={() => act.run(() => api.removeAnnouncement(a.id))}>Remove</Btn>])} />
       </Panel>
     </div>
   )

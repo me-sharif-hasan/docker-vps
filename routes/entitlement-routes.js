@@ -118,6 +118,7 @@ module.exports = async function entitlementRoutes(app) {
         verifiedAt: Date.now(),
         lastCheckedAt: Date.now(),
         expiryTimeMillis: result.expiryTimeMillis ?? null,
+        subscriptionState: result.subscriptionState ?? null,
         active: true
       })
 

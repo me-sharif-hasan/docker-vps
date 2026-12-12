@@ -302,3 +302,19 @@ test('listPersistedLabs reports zero bandwidth for a lab that never had any reco
   assert.equal(mine.lifetimeBytesIn, 0)
   assert.equal(mine.lifetimeBytesOut, 0)
 })
+
+test('reclaimSweep takes a paid-again server out of the deletion countdown, even past the deadline', async () => {
+  seedRecord()
+  const record = store.findByUuid(UUID)
+  Object.assign(record, { state: 'reclaim_grace', lapsedFrom: 'stopped', reclaimGraceStartedAt: 1 })
+  store.set(record.deviceId, record)
+  const plans = require('../lib/verified-entitlement-store')
+  plans.set(DEVICE_ID, { kind: 'subscription', productId: require('../lib/constants').SUBSCRIPTION_PRODUCT_ID, active: true, expiryTimeMillis: Date.now() + 1e8 })
+
+  await reclaimSweep()
+
+  const after = store.findByUuid(UUID)
+  assert.equal(after.state, 'stopped')
+  assert.equal(after.reclaimGraceStartedAt, null)
+  plans.remove(DEVICE_ID)
+})

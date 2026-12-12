@@ -16,6 +16,7 @@ const subdomains = require('../lib/platform/subdomains')
 const { refusal } = require('../lib/platform/reason')
 const domains = require('../lib/platform/domains')
 const notifications = require('../lib/platform/notifications')
+const { alertsFor } = require('../lib/platform/alerts-for')
 
 // What the app needs for its App Server screens. Under /labs/*, so the
 // bearer guard in server.js applies. Account changes additionally require the
@@ -66,11 +67,13 @@ module.exports = async function appServerRoutes (app) {
     schema: { body: { type: 'object', required: ['deviceId'], properties: { deviceId } } }
   }, async (request) => {
     const record = savedServer(request.body.deviceId)
+    // Their own warnings first: the app's banner shows the first one not yet seen.
     return ok({
-      items: notifications.noticesFor({
+      items: [...alertsFor(request.body.deviceId), ...notifications.noticesFor({
+        deviceId: request.body.deviceId,
         subscriber: !!record,
         hasDomains: !!record && domains.list(record.uuid).length > 0
-      })
+      })]
     })
   })
 

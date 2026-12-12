@@ -39,7 +39,7 @@ test('notifications: backup failure, deletion warning, suspension, expiring plan
   const acc = accounts.ensureForDevice('d1')
   const now = Date.now()
   persistedStore.set('d1', { ...base, deviceId: 'd1', uuid: 'u1', state: 'running', lastBackupError: 'x', lastBackupErrorAt: now })
-  verifiedEntitlements.set('d1', { kind: 'subscription', active: true, expiryTimeMillis: now + 2 * DAY })
+  verifiedEntitlements.set('d1', { kind: 'subscription', active: true, subscriptionState: 'SUBSCRIPTION_STATE_CANCELED', expiryTimeMillis: now + 2 * DAY })
   assert.equal(sweeps.notificationSweep(now).added, 2)
   assert.equal(sweeps.notificationSweep(now).added, 0) // dedupe
 

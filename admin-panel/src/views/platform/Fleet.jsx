@@ -1,20 +1,24 @@
+import { useState } from 'react'
 import { api } from '../../api/client'
 import usePolling from '../../hooks/usePolling'
 import StatusPill from '../../components/StatusPill'
 import ConfirmButton from '../../components/ConfirmButton'
-import { Btn, Panel, Rows, Err, useDo, when } from '../../components/kit'
+import { Btn, Panel, Rows, Err, inputCls, useDo, when } from '../../components/kit'
 
 export default function Fleet() {
   const { data, error, refresh } = usePolling(api.fleet, 10000)
   const act = useDo(refresh)
-  const servers = data?.servers || []
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const servers = (data?.servers || []).filter((s) => !q || [s.name, s.email, s.uuid, s.deviceId].some((v) => v && v.toLowerCase().includes(q)))
   return (
     <div className="space-y-5">
       <Err>{error || act.error}</Err>
       <Panel title="Saved servers" hint="Suspend keeps the data but stops the server and blocks start, restore and reinstall.">
-        <Rows head={['Server', 'Host', 'Account', 'State', 'Limits', 'Last backup', 'Backup status', 'Actions']} empty="No saved servers."
+        <input className={`${inputCls} mb-3`} type="search" aria-label="Search servers" placeholder="search by email, server name or ID" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <Rows head={['Server', 'Host', 'Email', 'State', 'Limits', 'Last backup', 'Backup status', 'Actions']} empty={q ? 'No server matches.' : 'No saved servers.'}
           rows={servers.map((s) => [
-            s.uuid.slice(0, 8), s.hostName || 'Master', s.accountId ? s.accountId.slice(0, 8) : '-', <StatusPill key="st" status={s.state} />,
+            s.name ? `${s.name} (${s.uuid.slice(0, 8)})` : s.uuid.slice(0, 8), s.hostName || 'Master', s.email || (s.accountId ? `no email (${s.accountId.slice(0, 8)})` : '-'), <StatusPill key="st" status={s.state} />,
             s.limits ? `${s.limits.memoryMb} MB / ${s.limits.disk}` : 'built-in',
             when(s.lastBackupAt), s.lastBackupError ? `FAILING: ${s.lastBackupError}` : s.backupCheck ? (s.backupCheck.ok ? 'verified readable' : 'verify failed') : '-',
             <span key="a" className="flex flex-wrap gap-2">

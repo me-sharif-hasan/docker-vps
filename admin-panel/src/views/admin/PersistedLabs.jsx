@@ -7,6 +7,7 @@ import Device from '../../components/Device'
 import usePolling from '../../hooks/usePolling'
 import { api } from '../../api/client'
 import { formatBytes } from '../../utils/format'
+import { inputCls } from '../../components/kit'
 
 function fmt(ts) {
   return ts ? new Date(ts).toLocaleString() : '-'
@@ -36,7 +37,13 @@ export default function PersistedLabs() {
     }
   }
 
+  const [query, setQuery] = useState('')
+  const q = query.trim().toLowerCase()
+  const labs = (data?.labs || []).filter((l) => !q || [l.name, l.email, l.uuid, l.deviceId].some((v) => v && v.toLowerCase().includes(q)))
+
   const columns = useMemo(() => [
+    { header: 'Email', accessorKey: 'email', cell: ({ getValue }) => getValue() || '-' },
+    { header: 'Server', accessorKey: 'name', cell: ({ getValue }) => getValue() || '-' },
     { header: 'Device', accessorKey: 'deviceId', cell: ({ getValue }) => <Device id={getValue()} /> },
     { header: 'UUID', accessorKey: 'uuid', cell: ({ getValue }) => <span className="font-mono text-xs">{getValue().slice(0, 8)}...</span> },
     { header: 'State', accessorKey: 'state', cell: ({ getValue }) => <StatusPill status={getValue()} /> },
@@ -89,7 +96,8 @@ export default function PersistedLabs() {
         The full persisted-lab-store registry - includes labs with no live container (reclaim_grace, or purely R2-backed).
       </p>
       {(error || actionError) && <p className="mb-3 text-sm font-medium text-red-500">{error || actionError}</p>}
-      <DataTable columns={columns} data={data?.labs || []} emptyText="No persisted labs yet." />
+      <input className={`${inputCls} mb-3`} type="search" aria-label="Search servers" placeholder="search by email, server name or ID" value={query} onChange={(e) => setQuery(e.target.value)} />
+      <DataTable columns={columns} data={labs} emptyText={q ? 'No server matches.' : 'No persisted labs yet.'} />
     </Card>
   )
 }

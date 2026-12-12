@@ -10,6 +10,8 @@ const snapshotLog = require('../lib/snapshot-log')
 const verifiedEntitlements = require('../lib/verified-entitlement-store')
 const persistedLabStore = require('../lib/persisted-lab-store')
 const persistedLabs = require('../lib/persisted-lab-lifecycle')
+const accounts = require('../lib/platform/accounts')
+const instanceNames = require('../lib/platform/instance-names')
 
 function isValidIp(str) {
   return typeof str === 'string' && net.isIP(str) !== 0
@@ -419,7 +421,8 @@ module.exports = async function adminRoutes(app) {
   // ─────────────────────────────────────────────
   app.get('/api/admin/persisted-labs', async (request, reply) => {
     if (checkAdminKey(request, reply) === false) return
-    return { success: true, data: { labs: persistedLabs.listPersistedLabs() } }
+    const labs = persistedLabs.listPersistedLabs().map(lab => ({ ...lab, name: instanceNames.nameFor(lab.uuid), email: accounts.findByDevice(lab.deviceId)?.email || null }))
+    return { success: true, data: { labs } }
   })
 
   app.post('/api/admin/persisted-labs/:uuid/resume', async (request, reply) => {

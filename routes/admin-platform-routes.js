@@ -14,6 +14,7 @@ const admins = require('../lib/platform/admins')
 const github = require('../lib/platform/github-sso')
 const { requireRole, authenticate } = require('../lib/platform/admin-guard')
 const accounts = require('../lib/platform/accounts')
+const instanceNames = require('../lib/platform/instance-names')
 const plans = require('../lib/platform/plans')
 const placement = require('../lib/hosts/placement')
 const forwards = require('../lib/platform/forwards')
@@ -217,6 +218,7 @@ module.exports = async function adminPlatformRoutes (app) {
       const acc = accounts.findByDevice(r.deviceId)
       return {
         uuid: r.uuid, kind: 'server', hostId: r.hostId || 'local', hostName: hostName(r.hostId), state: r.state, sshPort: r.sshPort, createdAt: r.createdAt, accountId: acc ? acc.accountId : null,
+        name: instanceNames.nameFor(r.uuid), email: acc?.email || null, deviceId: r.deviceId,
         limits: r.limits || null, lastBackupAt: r.lastBackupAt || null, lastBackupError: r.lastBackupError || null,
         backupCheck: persistedLabs.getBackupCheck(r.uuid) || null, suspendedAt: r.suspendedAt || null
       }
@@ -478,6 +480,7 @@ module.exports = async function adminPlatformRoutes (app) {
     } catch (err) { return bad(reply, err) }
   })
 
+  app.get('/api/admin/ops/notice-targets', support, async () => ok({ targets: notifications.targets() }))
   app.post('/api/admin/ops/announcements', support, async (request, reply) => {
     try { const a = notifications.announce(request.body || {}, request.admin.username); note(request, 'announcement.create', a.id); return ok(a) } catch (err) { return bad(reply, err) }
   })

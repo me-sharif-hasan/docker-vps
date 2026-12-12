@@ -165,6 +165,7 @@ export const api = {
 
   ops: () => request('/api/admin/ops'),
   setOps: (body) => request('/api/admin/ops/settings', { method: 'POST', body }),
+  noticeTargets: () => request('/api/admin/ops/notice-targets'),
   announce: (body) => request('/api/admin/ops/announcements', { method: 'POST', body }),
   removeAnnouncement: (id) => request(`/api/admin/ops/announcements/${id}`, { method: 'DELETE' }),
   testAlert: () => request('/api/admin/ops/test-alert', { method: 'POST' }),
