@@ -17,6 +17,8 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # The real Google key is only on the server; the tests just need a file there.
+      - run: echo '{}' > service-account.json
       - run: npm test
 
   deploy:
