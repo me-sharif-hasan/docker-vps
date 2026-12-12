@@ -115,8 +115,9 @@ test('2FA is still asked for after Google or password', async () => {
   accounts.save(account)
 })
 
-test('unconnected and unverified Google accounts are refused', async () => {
+test('unverified Google accounts are refused, and unknown ones when sign-up is closed', async () => {
   const app = await build()
+  settings.webSignupEnabled = false
   assert.equal((await post(app, '/api/panel/signin/google', { idToken: 'sub-9|new@example.com' })).statusCode, 401)
   assert.equal((await post(app, '/api/panel/signin/google', { idToken: 'sub-1|owner@example.com|unverified' })).statusCode, 401)
 })

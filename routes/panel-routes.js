@@ -23,6 +23,7 @@ const keySync = require('../lib/platform/key-sync')
 const serverUsage = require('../lib/platform/server-usage')
 const webConsole = require('../lib/platform/web-console')
 const consoleRoutes = require('./panel-console-routes')
+const orderRoutes = require('./panel-order-routes')
 const svc = require('../lib/platform/service')
 const { startSession } = require('../lib/platform/panel-session')
 
@@ -169,6 +170,8 @@ module.exports = async function panelRoutes (app) {
       capabilities: svc.capabilities()
     })
   })
+
+  orderRoutes(app, { guard, limited, ok, fail, note })
 
   // ── live usage ───────────────────────────────────────────────────────
   app.get('/api/panel/servers/:uuid/usage', { preHandler: requireSession, config: { rateLimit: { max: 60, timeWindow: '1 minute', keyGenerator: consoleRoutes.bySession } } }, async (request, reply) => {

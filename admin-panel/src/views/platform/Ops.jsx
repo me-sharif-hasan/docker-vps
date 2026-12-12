@@ -13,6 +13,7 @@ const SWITCHES = [
   ['udpRequestsOpen', 'Accept UDP requests', 'Lets users ask for UDP. Each still needs approval.'],
   ['accountDeletionSweepEnabled', 'Run account deletions', 'DESTRUCTIVE: deletes servers and backups of accounts past their waiting period.'],
   ['backupVerifyEnabled', 'Verify backups weekly', 'Downloads and reads each backup. Costs storage egress.'],
+  ['webSignupEnabled', 'Allow web sign-up', 'Anyone with a Google account can register. Registering gives no server.'],
   ['requireDeviceHeader', 'Require device header on /labs/:id', 'Leave off until the app sends it, or lab status calls will fail.']
 ]
 const NUMBERS = [['maxServers', 'Max saved servers (empty = no cap)'], ['ramOversell', 'RAM oversell (1 = never promise more than a machine has)'], ['backupIntervalHours', 'Backup interval (h)'], ['backupRetention', 'Backups kept'], ['accountDeletionDelayDays', 'Deletion wait (days)'], ['maxDomainsPerServer', 'Own domains per server'], ['forwardPortStart', 'Forward port range start'], ['forwardPortEnd', 'Forward port range end']]

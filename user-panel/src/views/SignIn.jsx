@@ -21,12 +21,20 @@ export default function SignIn ({ onSignedIn }) {
   const [busy, setBusy] = useState(false)
   const [status, setStatus] = useState(null)
   const [googleClientId, setGoogleClientId] = useState(null)
+  const [signupOpen, setSignupOpen] = useState(false)
+  // A one-time link to choose a password: #/setup/<token>
+  const [setup, setSetup] = useState(() => (window.location.hash.match(/^#\/setup\/([\w-]+)/) || [])[1] || '')
+  const [newPassword, setNewPassword] = useState('')
   const [method, setMethod] = useState('account')
 
   useEffect(() => { api.publicStatus().then(setStatus).catch(() => {}) }, [])
-  useEffect(() => { api.signInOptions().then((o) => setGoogleClientId(o.googleClientId)).catch(() => {}) }, [])
+  useEffect(() => { api.signInOptions().then((o) => { setGoogleClientId(o.googleClientId); setSignupOpen(o.signupOpen) }).catch(() => {}) }, [])
 
-  const finish = (data) => { setToken(data.token); onSignedIn() }
+  const finish = (data) => {
+    // The link is spent: keep it out of the address bar and history.
+    if (window.location.hash.startsWith('#/setup/')) window.history.replaceState(null, '', `${window.location.pathname}#/`)
+    setToken(data.token); onSignedIn()
+  }
 
   const proceed = (data) => {
     if (data.needsTotp) setChallenge(data.challenge)
@@ -68,17 +76,27 @@ export default function SignIn ({ onSignedIn }) {
       <div className="panel-premium mx-auto w-full max-w-md animate-rise p-6 sm:p-8">
         <Logo className="mb-4 h-14 w-14 rounded-2xl lg:hidden" />
         <p className="eyebrow">ServerKit Labs</p>
-        <h2 className="mt-1 text-2xl font-bold">Sign in</h2>
+        <h2 className="mt-1 text-2xl font-bold">{setup && !challenge ? 'Choose your password' : signupOpen ? 'Sign in or sign up' : 'Sign in'}</h2>
         <div className="mt-4">
           {status?.maintenance && <Notice kind="warn">The service is in maintenance. New servers cannot be started right now.</Notice>}
           {(status?.announcements || []).map((a, i) => <Notice key={i}><b>{a.title}.</b> {a.body}</Notice>)}
         </div>
 
-        {!challenge && method === 'account' ? (
+        {!challenge && setup ? (
+          <form onSubmit={(e) => { e.preventDefault(); attempt(async () => { const r = await api.signInSetup(setup, newPassword); setSetup(''); return r }) }}>
+            <p className="mb-4 text-sm text-muted">This sets the password for your account. You then sign in with your email and this password.</p>
+            <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="New password, 8 characters or more"
+              aria-label="New password" autoComplete="new-password" autoFocus className="input py-3" />
+            {error && <p className="mt-2 text-sm text-rose" role="alert">{error}</p>}
+            <Button disabled={busy || newPassword.length < 8} className="mt-4 w-full py-3">{busy ? 'Saving…' : 'Save and sign in'}</Button>
+            <button type="button" className="link mt-5 text-sm" onClick={() => { setSetup(''); setError('') }}>I already have a password</button>
+          </form>
+        ) : !challenge && method === 'account' ? (
           <>
             {googleClientId && (
               <>
                 <GoogleButton clientId={googleClientId} onToken={(t) => attempt(() => api.signInGoogle(t))} />
+                {signupOpen && <p className="mt-2 text-center text-xs text-muted">New here? Signing in with Google creates your account.</p>}
                 <p className="eyebrow my-4 text-center">or</p>
               </>
             )}

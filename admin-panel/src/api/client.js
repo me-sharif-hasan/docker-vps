@@ -64,6 +64,13 @@ async function request(path, { method = 'GET', body, anon = false } = {}) {
 }
 
 export const api = {
+  customers: (q = '') => request(`/api/admin/customers?q=${encodeURIComponent(q)}`),
+  addCustomer: (email) => request('/api/admin/customers', { method: 'POST', body: { email } }),
+  setupLink: (accountId) => request(`/api/admin/customers/${accountId}/setup-link`, { method: 'POST' }),
+  giveServer: (accountId, terms) => request(`/api/admin/customers/${accountId}/allowances`, { method: 'POST', body: terms }),
+  allowanceAction: (id, action, on) => request(`/api/admin/allowances/${id}`, { method: 'POST', body: { action, on } }),
+  approveOrder: (id, terms) => request(`/api/admin/orders/${id}/approve`, { method: 'POST', body: terms }),
+  rejectOrder: (id, reason) => request(`/api/admin/orders/${id}/reject`, { method: 'POST', body: { reason } }),
   // Stats / sessions
   getStats: () => request('/api/admin/stats'),
   forceDestroyContainer: (containerId) => request(`/api/admin/containers/${containerId}`, { method: 'DELETE' }),

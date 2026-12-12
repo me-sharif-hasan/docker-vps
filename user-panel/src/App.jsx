@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Routes, Route, Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
-  MdDashboard, MdHelpOutline, MdHistory, MdLogout, MdNotificationsNone, MdPersonOutline, MdSearch, MdSupportAgent, MdVpnKey
+  MdAddShoppingCart, MdDashboard, MdHelpOutline, MdHistory, MdLogout, MdNotificationsNone, MdPersonOutline, MdSearch, MdSupportAgent, MdVpnKey
 } from 'react-icons/md'
 import { api, getToken, clearToken } from './api/client'
 import useLoad from './components/useLoad'
@@ -18,9 +18,11 @@ import Activity from './views/Activity'
 import Support from './views/Support'
 import Account from './views/Account'
 import Help from './views/Help'
+import Store from './views/Store'
 
 const PAGES = [
   { to: '/', label: 'Overview', icon: MdDashboard },
+  { to: '/plans', label: 'Get a server', icon: MdAddShoppingCart },
   { to: '/keys', label: 'SSH keys', icon: MdVpnKey },
   { to: '/notifications', label: 'Notifications', icon: MdNotificationsNone },
   { to: '/activity', label: 'Activity', icon: MdHistory },
@@ -119,6 +121,7 @@ function Shell ({ onSignOut }) {
           <Routes>
             <Route path="/" element={<Servers me={me} />} />
             <Route path="/servers/:uuid" element={<ServerDetail />} />
+            <Route path="/plans" element={<Store onCreated={me.reload} />} />
             <Route path="/keys" element={<Keys servers={servers} />} />
             <Route path="/notifications" element={<Notifications notices={me.data?.announcements} onChange={me.reload} />} />
             <Route path="/activity" element={<Activity />} />
@@ -150,10 +153,13 @@ export default function App () {
     clearToken(); setAuthed(false); navigate('/')
   }, [navigate])
 
+  // A password link wins over whoever is signed in on this browser.
+  const settingUp = window.location.hash.startsWith('#/setup/')
+
   return (
     <Routes>
       <Route path="/report" element={<ReportAbuse />} />
-      <Route path="*" element={authed ? <Shell onSignOut={signOut} /> : <SignIn onSignedIn={() => setAuthed(true)} />} />
+      <Route path="*" element={authed && !settingUp ? <Shell onSignOut={signOut} /> : <SignIn onSignedIn={() => setAuthed(true)} />} />
     </Routes>
   )
 }

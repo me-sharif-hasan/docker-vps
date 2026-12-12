@@ -1,6 +1,6 @@
 import {
   MdDashboard, MdOutlineDns, MdOutlineStorage, MdVerifiedUser,
-  MdBlock, MdHistory, MdSettings, MdPeople, MdDns, MdLayers, MdPayments, MdSpeed, MdBackup, MdGppBad, MdLanguage, MdTune, MdFactCheck, MdSupportAgent, MdAdminPanelSettings, MdStorage, MdSettingsBackupRestore
+  MdBlock, MdHistory, MdSettings, MdPeople, MdDns, MdLayers, MdPayments, MdSpeed, MdBackup, MdGppBad, MdLanguage, MdTune, MdFactCheck, MdSupportAgent, MdAdminPanelSettings, MdStorage, MdSettingsBackupRestore, MdHowToReg
 } from 'react-icons/md'
 
 // Flat route table, consumed by the sidebar, the command palette and the
@@ -9,6 +9,7 @@ const routes = [
   { name: 'Dashboard', path: '/', icon: MdDashboard, group: 'Overview' },
   { name: 'Support', path: '/tickets', icon: MdSupportAgent, group: 'Overview' },
   { name: 'Users', path: '/users', icon: MdPeople, group: 'Customers' },
+  { name: 'Registered users', path: '/registered', icon: MdHowToReg, group: 'Customers' },
   { name: 'Billing', path: '/billing', icon: MdPayments, group: 'Customers' },
   { name: 'Entitlements', path: '/entitlements', icon: MdVerifiedUser, group: 'Customers' },
   { name: 'Plans', path: '/plans', icon: MdLayers, group: 'Customers' },

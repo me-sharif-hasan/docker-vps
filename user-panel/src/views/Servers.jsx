@@ -95,7 +95,7 @@ export default function Servers ({ me }) {
       </PageHeader>
 
       {servers.length === 0 && (
-        <Card><Empty icon={MdDns} title="No server yet">Start one from the ServerKit app, then come back here.</Empty></Card>
+        <Card><Empty icon={MdDns} title="No server yet"><Link className="link" to="/plans">Get a server here</Link>, or start one from the ServerKit app.</Empty></Card>
       )}
       {servers.map((s) => <Hero key={s.uuid} s={s} />)}
       {saved && <LiveUsage server={saved} />}

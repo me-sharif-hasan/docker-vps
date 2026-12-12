@@ -12,7 +12,7 @@ export default function PasswordForm ({ busy, onSubmit }) {
       <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="Password"
         aria-label="Password" autoComplete="current-password" className={`${inputClass} py-3`} />
       <Button disabled={busy || !email.includes('@') || password.length < 8} className="w-full py-3">{busy ? 'Checking…' : 'Sign in'}</Button>
-      <p className="text-faint text-xs">Forgot it? Set a new password in the ServerKit app.</p>
+      <p className="text-faint text-xs">Forgot it? Sign in with Google, set a new one in the ServerKit app, or ask support for a link.</p>
     </form>
   )
 }

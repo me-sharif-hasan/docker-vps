@@ -57,6 +57,9 @@ function applyDefaults (loaded) {
   if (typeof loaded.domainRoutingEnabled !== 'boolean') loaded.domainRoutingEnabled = false // true only once the HTTPS proxy exists
   if (typeof loaded.sitesDomain !== 'string') loaded.sitesDomain = '' // e.g. labs-sites.example - user sites live here, not on the panel domain
   if (typeof loaded.panelDomain !== 'string') loaded.panelDomain = ''
+  // Lets anyone with a Google account register on the web panel. Registering
+  // gives nothing by itself: servers are still given or approved by you.
+  if (typeof loaded.webSignupEnabled !== 'boolean') loaded.webSignupEnabled = true
   if (typeof loaded.publicIp !== 'string') loaded.publicIp = ''
   // What customers point their own root domain at; empty = publicIp. Old
   // addresses stay accepted until their grace date (lib/platform/customer-ip.js).

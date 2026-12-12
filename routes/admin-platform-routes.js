@@ -29,6 +29,7 @@ const outbound = require('../lib/platform/outbound')
 const health = require('../lib/platform/health')
 const svc = require('../lib/platform/service')
 const supportRoutes = require('./admin-support-routes')
+const customerRoutes = require('./admin-customer-routes')
 
 // Platform admin API: /api/admin/* routes added for the App Server product.
 // Roles: viewer (read) < support < owner. Every change is audited under the
@@ -411,14 +412,14 @@ module.exports = async function adminPlatformRoutes (app) {
   // ── operations (A9) ──────────────────────────────────────────────────
   app.get('/api/admin/ops', viewer, async () => ok({
     switches: { maintenanceMode: settings.maintenanceMode, salesPaused: settings.salesPaused, maxServers: settings.maxServers, ramOversell: settings.ramOversell, applyPlanLimits: settings.applyPlanLimits, portForwardingEnforced: settings.portForwardingEnforced, domainRoutingEnabled: settings.domainRoutingEnabled, udpRequestsOpen: settings.udpRequestsOpen, accountDeletionSweepEnabled: settings.accountDeletionSweepEnabled, backupVerifyEnabled: settings.backupVerifyEnabled },
-    config: { sitesDomain: settings.sitesDomain, panelDomain: settings.panelDomain, publicIp: settings.publicIp, forwardPortStart: settings.forwardPortStart, forwardPortEnd: settings.forwardPortEnd, backupIntervalHours: settings.backupIntervalHours, backupRetention: settings.backupRetention, accountDeletionDelayDays: settings.accountDeletionDelayDays, maxDomainsPerServer: settings.maxDomainsPerServer, requireDeviceHeader: settings.requireDeviceHeader },
+    config: { sitesDomain: settings.sitesDomain, panelDomain: settings.panelDomain, publicIp: settings.publicIp, forwardPortStart: settings.forwardPortStart, forwardPortEnd: settings.forwardPortEnd, backupIntervalHours: settings.backupIntervalHours, backupRetention: settings.backupRetention, accountDeletionDelayDays: settings.accountDeletionDelayDays, maxDomainsPerServer: settings.maxDomainsPerServer, requireDeviceHeader: settings.requireDeviceHeader, webSignupEnabled: settings.webSignupEnabled },
     announcements: notifications.allAnnouncements(),
     customerIp: { current: customerIp.current(settings), configured: settings.customerIp, previous: customerIp.previous(settings) },
     health: health.getHealth(),
     alertsConfigured: outbound.alertsConfigured(), mailConfigured: outbound.mailConfigured()
   }))
 
-  const BOOLS = ['maintenanceMode', 'salesPaused', 'applyPlanLimits', 'portForwardingEnforced', 'domainRoutingEnabled', 'udpRequestsOpen', 'accountDeletionSweepEnabled', 'backupVerifyEnabled', 'requireDeviceHeader']
+  const BOOLS = ['maintenanceMode', 'salesPaused', 'applyPlanLimits', 'portForwardingEnforced', 'domainRoutingEnabled', 'udpRequestsOpen', 'accountDeletionSweepEnabled', 'backupVerifyEnabled', 'requireDeviceHeader', 'webSignupEnabled']
   const NUMS = { forwardPortStart: [1024, 65535], forwardPortEnd: [1024, 65535], backupIntervalHours: [1, 720], backupRetention: [1, 50], accountDeletionDelayDays: [1, 90], maxDomainsPerServer: [1, 50] }
   const STRS = { sitesDomain: /^$|^[a-z0-9.-]{3,200}$/, panelDomain: /^$|^[a-z0-9.-]{3,200}$/, publicIp: /^$|^[0-9a-fA-F:.]{3,45}$/ }
   app.post('/api/admin/ops/settings', owner, async (request, reply) => {
@@ -504,4 +505,5 @@ module.exports = async function adminPlatformRoutes (app) {
 
   // ── support desk (A1) ────────────────────────────────────────────────
   supportRoutes(app, { viewer, support, ok, bad, note })
+  customerRoutes(app, { viewer, owner, ok, bad, note })
 }

@@ -44,6 +44,13 @@ export const api = {
   signInGoogle: (idToken) => request('/api/panel/signin/google', { method: 'POST', body: { idToken }, auth: false }),
   signInPassword: (email, password) => request('/api/panel/signin/password', { method: 'POST', body: { email, password }, auth: false }),
   signOut: () => request('/api/panel/signout', { method: 'POST' }),
+  signInSetup: (token, password) => request('/api/panel/signin/setup', { method: 'POST', body: { token, password }, auth: false }),
+
+  // plans and orders
+  store: () => request('/api/panel/store'),
+  order: (planId, message) => request('/api/panel/orders', { method: 'POST', body: { planId, message } }),
+  cancelOrder: (id) => request(`/api/panel/orders/${id}`, { method: 'DELETE' }),
+  createServer: (allowanceId) => request(`/api/panel/allowances/${allowanceId}/create`, { method: 'POST' }),
   publicStatus: () => request('/api/public/status', { auth: false }),
   reportAbuse: (body) => request('/api/public/abuse-report', { method: 'POST', body, auth: false }),
 
