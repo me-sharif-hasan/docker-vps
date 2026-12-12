@@ -1,0 +1,30 @@
+# Certificates for customers' own domains. Only the app's SNI router talks to
+# it, on loopback. A certificate is requested only for a hostname the app says
+# it serves.
+{
+	http_port 9445
+	https_port 9444
+	auto_https disable_redirects
+	on_demand_tls {
+		ask http://127.0.0.1:__APP_PORT__/internal/caddy/ask?secret=__SECRET__
+	}
+	servers {
+		listener_wrappers {
+			proxy_protocol {
+				allow 127.0.0.1/32
+			}
+			tls
+		}
+	}
+}
+
+https:// {
+	bind 127.0.0.1
+	tls {
+		on_demand
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+	reverse_proxy 127.0.0.1:9092
+}

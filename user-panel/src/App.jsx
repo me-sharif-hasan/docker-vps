@@ -7,6 +7,7 @@ import { api, getToken, clearToken } from './api/client'
 import useLoad from './components/useLoad'
 import CommandPalette from './components/CommandPalette'
 import Logo from './components/Logo'
+import NoticeBar from './components/NoticeBar'
 import SignIn from './views/SignIn'
 import ReportAbuse from './views/ReportAbuse'
 import Servers from './views/Servers'
@@ -27,8 +28,6 @@ const PAGES = [
   { to: '/account', label: 'Account', icon: MdPersonOutline },
   { to: '/help', label: 'Help', icon: MdHelpOutline }
 ]
-
-const bannerClass = { info: 'border-sky/30 bg-sky/10', warning: 'border-amber/30 bg-amber/10', maintenance: 'border-amber/50 bg-amber/20' }
 
 function Brand () {
   return (
@@ -112,9 +111,7 @@ function Shell ({ onSignOut }) {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:py-9">
-        {(me.data?.announcements || []).map((a) => (
-          <div key={a.id} className={`mb-3 rounded-xl border px-4 py-3 text-sm ${bannerClass[a.level] || bannerClass.info}`}><b>{a.title}.</b> {a.body}</div>
-        ))}
+        <NoticeBar items={me.data?.announcements} />
         {pending && (
           <div className="mb-3 rounded-xl border border-rose/40 bg-rose/10 px-4 py-3 text-sm">Your account is scheduled for deletion. <NavLink className="link" to="/account">Cancel it</NavLink></div>
         )}
@@ -123,7 +120,7 @@ function Shell ({ onSignOut }) {
             <Route path="/" element={<Servers me={me} />} />
             <Route path="/servers/:uuid" element={<ServerDetail />} />
             <Route path="/keys" element={<Keys servers={servers} />} />
-            <Route path="/notifications" element={<Notifications onChange={me.reload} />} />
+            <Route path="/notifications" element={<Notifications notices={me.data?.announcements} onChange={me.reload} />} />
             <Route path="/activity" element={<Activity />} />
             <Route path="/support/*" element={<Support servers={servers} />} />
             <Route path="/account" element={<Account me={me} onSignedOut={onSignOut} />} />

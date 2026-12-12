@@ -13,6 +13,8 @@ const audit = require('../lib/platform/audit')
 const svc = require('../lib/platform/service')
 const lifecycle = require('../lib/persisted-lab-lifecycle')
 const subdomains = require('../lib/platform/subdomains')
+const domains = require('../lib/platform/domains')
+const notifications = require('../lib/platform/notifications')
 
 // What the app needs for its App Server screens. Under /labs/*, so the
 // bearer guard in server.js applies. Account changes additionally require the
@@ -53,6 +55,21 @@ module.exports = async function appServerRoutes (app) {
     })
   })
 
+  // Notices for this device. The app decides what is unseen; we only decide
+  // who a notice is meant for.
+  app.post('/labs/notices', {
+    config: limit(30),
+    schema: { body: { type: 'object', required: ['deviceId'], properties: { deviceId } } }
+  }, async (request) => {
+    const record = savedServer(request.body.deviceId)
+    return ok({
+      items: notifications.noticesFor({
+        subscriber: !!record,
+        hasDomains: !!record && domains.list(record.uuid).length > 0
+      })
+    })
+  })
+
   function ownedAccount (request, reply) {
     const { deviceId: id, uuid } = request.body
     const record = savedServer(id)
@@ -81,18 +98,19 @@ module.exports = async function appServerRoutes (app) {
 
   // Extra addresses (<name>.<domain> -> a port inside the server). Same rules
   // as the web panel; the plan decides how many.
-  const subFields = { name: { type: 'string', maxLength: 40 }, port: { type: 'integer' }, mode: { type: 'string', maxLength: 20 } }
+  const subFields = { name: { type: 'string', maxLength: 100 }, domain: { type: 'string', maxLength: 260 }, port: { type: 'integer' }, mode: { type: 'string', maxLength: 20 } }
   const subAction = (path, required, run) => app.post(path, { config: limit(30), schema: body(subFields, required) }, async (request, reply) => {
     const account = ownedAccount(request, reply)
     if (!account) return reply
     try {
-      const out = run(request.body, account)
+      const out = await run(request.body, account)
       return ok({ ...svc.subdomainsOverview(request.body.uuid, svc.planForAccount(account)), result: out || null })
     } catch (err) { return refuse(reply, err) }
   })
   subAction('/labs/app-server/subdomains', [], () => null)
-  subAction('/labs/app-server/subdomains/add', ['name', 'port'], (b, account) => {
-    const s = subdomains.add(b.uuid, b, { plan: svc.planForAccount(account) })
+  subAction('/labs/app-server/subdomains/add', ['name', 'port'], async (b, account) => {
+    const plan = svc.planForAccount(account)
+    const s = b.domain ? await subdomains.addOwn(b.uuid, b, { plan, settings }) : subdomains.add(b.uuid, b, { plan })
     note(account, 'subdomain.add')
     return svc.subdomainView(s, settings.sitesDomain)
   })
@@ -104,6 +122,27 @@ module.exports = async function appServerRoutes (app) {
   subAction('/labs/app-server/subdomains/remove', ['name'], (b, account) => {
     subdomains.remove(b.uuid, b.name)
     note(account, 'subdomain.remove')
+    return { removed: true }
+  })
+
+  // The owner's own domains: list one, read its records, check them.
+  const listed = (b) => {
+    const d = domains.find(b.uuid, String(b.domain).trim().toLowerCase())
+    if (!d) throw Object.assign(new Error('Domain not found'), { statusCode: 404 })
+    return d
+  }
+  subAction('/labs/app-server/domains/add', ['domain'], (b, account) => {
+    if (!svc.planForAccount(account).maxSubdomains) throw Object.assign(new Error('Your plan does not include own domains'), { statusCode: 403 })
+    const d = domains.add(b.uuid, account.accountId, { hostname: b.domain }, settings)
+    note(account, 'domain.add')
+    return svc.domainView(d)
+  })
+  subAction('/labs/app-server/domains/check', ['domain'], async (b) => svc.domainView((await domains.check(listed(b), settings)).domain))
+  subAction('/labs/app-server/domains/remove', ['domain'], (b, account) => {
+    const d = listed(b)
+    domains.remove(b.uuid, d.domainId)
+    subdomains.removeUnder(b.uuid, d.hostname)
+    note(account, 'domain.remove')
     return { removed: true }
   })
 

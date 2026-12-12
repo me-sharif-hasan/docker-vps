@@ -71,9 +71,9 @@ export const api = {
   removeRule: (uuid, id) => request(`${s(uuid)}/access-rules/${id}`, { method: 'DELETE' }),
 
   // domains
-  addDomain: (uuid, hostname, appPort) => request(`${s(uuid)}/domains`, { method: 'POST', body: { hostname, appPort: appPort || null } }),
+  addDomain: (uuid, hostname) => request(`${s(uuid)}/domains`, { method: 'POST', body: { hostname } }),
   checkDomain: (uuid, id) => request(`${s(uuid)}/domains/${id}/check`, { method: 'POST' }),
-  addSubdomain: (uuid, name, port, mode) => request(`${s(uuid)}/subdomains`, { method: 'POST', body: { name, port, mode } }),
+  addSubdomain: (uuid, body) => request(`${s(uuid)}/subdomains`, { method: 'POST', body }),
   updateSubdomain: (uuid, name, changes) => request(`${s(uuid)}/subdomains/${encodeURIComponent(name)}`, { method: 'PATCH', body: changes }),
   removeSubdomain: (uuid, name) => request(`${s(uuid)}/subdomains/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   removeDomain: (uuid, id) => request(`${s(uuid)}/domains/${id}`, { method: 'DELETE' }),

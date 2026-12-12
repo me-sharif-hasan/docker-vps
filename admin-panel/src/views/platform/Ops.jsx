@@ -14,13 +14,15 @@ const SWITCHES = [
   ['backupVerifyEnabled', 'Verify backups weekly', 'Downloads and reads each backup. Costs storage egress.'],
   ['requireDeviceHeader', 'Require device header on /labs/:id', 'Leave off until the app sends it, or lab status calls will fail.']
 ]
-const NUMBERS = [['maxServers', 'Max saved servers (empty = no cap)'], ['backupIntervalHours', 'Backup interval (h)'], ['backupRetention', 'Backups kept'], ['accountDeletionDelayDays', 'Deletion wait (days)'], ['maxDomainsPerServer', 'Domains per server'], ['forwardPortStart', 'Forward port range start'], ['forwardPortEnd', 'Forward port range end']]
+const NUMBERS = [['maxServers', 'Max saved servers (empty = no cap)'], ['backupIntervalHours', 'Backup interval (h)'], ['backupRetention', 'Backups kept'], ['accountDeletionDelayDays', 'Deletion wait (days)'], ['maxDomainsPerServer', 'Own domains per server'], ['forwardPortStart', 'Forward port range start'], ['forwardPortEnd', 'Forward port range end']]
 const TEXT = [['sitesDomain', 'Sites domain (CNAME target)'], ['panelDomain', 'Panel domain'], ['publicIp', 'Public IP']]
+
+const EMPTY = { title: '', body: '', level: 'info', audience: 'all', days: '' }
 
 export default function Ops() {
   const { data, error, refresh } = usePolling(api.ops, 20000)
   const act = useDo(refresh)
-  const [ann, setAnn] = useState({ title: '', body: '', level: 'info' })
+  const [ann, setAnn] = useState(EMPTY)
   const [msg, setMsg] = useState('')
   const [edit, setEdit] = useState({})
   if (!data) return <Panel title="Operations">{error ? <Err>{error}</Err> : 'Loading...'}</Panel>
@@ -49,14 +51,18 @@ export default function Ops() {
           ))}
         </div>
       </Panel>
-      <Panel title="Announcements" hint="Shown as a banner in the user panel and on the sign-in page.">
-        <div className="mb-3 grid grid-cols-1 gap-2 md:grid-cols-4">
-          <input className={inputCls} placeholder="title" value={ann.title} onChange={(e) => setAnn({ ...ann, title: e.target.value })} />
-          <input className={inputCls} placeholder="message" value={ann.body} onChange={(e) => setAnn({ ...ann, body: e.target.value })} />
-          <select className={inputCls} value={ann.level} onChange={(e) => setAnn({ ...ann, level: e.target.value })}><option>info</option><option>warning</option><option>maintenance</option></select>
-          <Btn onClick={() => act.run(async () => { await api.announce(ann); setAnn({ title: '', body: '', level: 'info' }) })}>Publish</Btn>
+      <Panel title="Notices to users" hint="Shown in the app's Labs tab and the user panel until each user hides it. Notices for everyone also show on the sign-in page. There is no push message: users see it when they next open the app.">
+        <div className="mb-3 grid grid-cols-1 gap-2 md:grid-cols-6">
+          <input className={`${inputCls} md:col-span-2`} placeholder="title" maxLength={120} value={ann.title} onChange={(e) => setAnn({ ...ann, title: e.target.value })} />
+          <input className={`${inputCls} md:col-span-4`} placeholder="message" maxLength={1000} value={ann.body} onChange={(e) => setAnn({ ...ann, body: e.target.value })} />
+          <select aria-label="Level" className={inputCls} value={ann.level} onChange={(e) => setAnn({ ...ann, level: e.target.value })}><option>info</option><option>warning</option><option>maintenance</option><option>urgent</option></select>
+          <select aria-label="Who sees it" className={`${inputCls} md:col-span-2`} value={ann.audience} onChange={(e) => setAnn({ ...ann, audience: e.target.value })}>
+            <option value="all">Everyone</option><option value="subscribers">Users with a saved server</option><option value="domains">Users with their own domain</option>
+          </select>
+          <input className={`${inputCls} md:col-span-2`} type="number" min="1" max="365" placeholder="show for days (empty = until removed)" value={ann.days} onChange={(e) => setAnn({ ...ann, days: e.target.value })} />
+          <Btn onClick={() => act.run(async () => { await api.announce({ ...ann, days: ann.days || null }); setAnn(EMPTY) })}>Publish</Btn>
         </div>
-        <Rows head={['Title', 'Message', 'Level', 'By', 'When', '']} empty="No announcements." rows={(data.announcements || []).map((a) => [a.title, a.body, a.level, a.createdBy, when(a.createdAt), <Btn key="r" kind="danger" onClick={() => act.run(() => api.removeAnnouncement(a.id))}>Remove</Btn>])} />
+        <Rows head={['Title', 'Message', 'Level', 'Who', 'By', 'When', 'Until', '']} empty="No notices." rows={(data.announcements || []).map((a) => [a.title, a.body, a.level, a.audience || 'all', a.createdBy, when(a.createdAt), a.expiresAt ? when(a.expiresAt) : 'removed', <Btn key="r" kind="danger" onClick={() => act.run(() => api.removeAnnouncement(a.id))}>Remove</Btn>])} />
       </Panel>
     </div>
   )

@@ -120,80 +120,21 @@ test('domains: platform domains, blocked domains, duplicates and per-server limi
   assert.throws(() => domains.add(UUID, 'a', { hostname: 'serverkitlabs.example' }, S), /belongs to the platform/)
   assert.throws(() => domains.add(UUID, 'a', { hostname: 'shop.evil.test' }, S), /cannot be used/)
   domains.add(UUID, 'a', { hostname: 'one.example.com' }, S)
-  assert.throws(() => domains.add(UUID2, 'b', { hostname: 'ONE.example.com' }, S), /already in use/)
+  assert.throws(() => domains.add(UUID, 'a', { hostname: 'ONE.example.com' }, S), /already added/)
+  domains.add(UUID2, 'b', { hostname: 'one.example.com' }, S) // listing a domain claims nothing
   domains.add(UUID, 'a', { hostname: 'two.example.com' }, S)
   assert.throws(() => domains.add(UUID, 'a', { hostname: 'three.example.com' }, S), /can have 2/)
 })
-
-test('domains: per-server CNAME target is stable, unique per server, and apex gets the apex note', () => {
+test('domains: the CNAME target is stable, unique per server, and the records are an A and a wildcard', () => {
   const t1 = domains.cnameTargetFor(UUID, S.sitesDomain)
   assert.equal(t1, domains.cnameTargetFor(UUID, S.sitesDomain))
   assert.notEqual(t1, domains.cnameTargetFor(UUID2, S.sitesDomain))
-  assert.match(t1, /^[a-z0-9]{10}\.labs-sites\.example$/)
-  const sub = domains.add(UUID, 'a', { hostname: 'app.example.com' }, S)
-  const apex = domains.add(UUID, 'a', { hostname: 'example.org' }, S)
-  assert.equal(domains.recordsFor(sub, S).apexNote, null)
-  assert.match(domains.recordsFor(apex, S).apexNote, /ALIAS/)
-  assert.equal(domains.recordsFor(apex, S).apexAddress, '203.0.113.7')
-  assert.equal(domains.recordsFor(sub, { ...S, sitesDomain: '' }).configured, false)
+  assert.match(t1, /^[a-z0-9]{10}\.cname\.labs-sites\.example$/)
+  const d = domains.add(UUID, 'a', { hostname: 'example.org' }, S)
+  assert.deepEqual(domains.recordsFor(d, S).items, [{ type: 'A', name: '@', value: '203.0.113.7' }, { type: 'CNAME', name: '*', value: t1 }])
+  assert.equal(domains.recordsFor(d, { ...S, sitesDomain: '' }).configured, false)
 })
 
-function fakeResolver ({ txt = {}, cname = {}, a = {} } = {}) {
-  const nf = () => { const e = new Error('nf'); e.code = 'ENOTFOUND'; return e }
-  return {
-    resolveTxt: async h => { if (!txt[h]) throw nf(); return txt[h].map(v => [v]) },
-    resolveCname: async h => { if (!cname[h]) throw nf(); return cname[h] },
-    resolve4: async h => { if (!a[h]) throw nf(); return a[h] }
-  }
-}
-
-test('domains: check verifies ownership by TXT and routing by CNAME', async () => {
-  const d = domains.add(UUID, 'a', { hostname: 'app.example.com' }, S)
-  const rec = domains.recordsFor(d, S)
-  let r = await domains.check(d, S, fakeResolver())
-  assert.equal(r.result.ownership, 'missing'); assert.equal(r.domain.verified, false)
-
-  r = await domains.check(d, S, fakeResolver({ txt: { [rec.ownership.host]: ['serverkit-verify=wrong'] } }))
-  assert.equal(r.domain.verified, false)
-
-  r = await domains.check(d, S, fakeResolver({
-    txt: { [rec.ownership.host]: [rec.ownership.value] },
-    cname: { 'app.example.com': [rec.routing.value + '.'] }
-  }))
-  assert.equal(r.result.ownership, 'ok'); assert.equal(r.result.routing, 'ok')
-  assert.equal(r.domain.verified, true); assert.equal(r.domain.routed, true)
-})
-
-test('domains: a wrong CNAME is reported, and verification is not lost when DNS later disappears', async () => {
-  const d = domains.add(UUID, 'a', { hostname: 'app.example.com' }, S)
-  const rec = domains.recordsFor(d, S)
-  let r = await domains.check(d, S, fakeResolver({ txt: { [rec.ownership.host]: [rec.ownership.value] }, cname: { 'app.example.com': ['other.net'] } }))
-  assert.equal(r.result.routing, 'wrong'); assert.match(r.result.detail.join(' '), /expected/)
-  r = await domains.check(domains.get(d.domainId), S, fakeResolver())
-  assert.equal(r.domain.verified, true) // ownership once proven stays proven
-  assert.equal(r.domain.routed, false)
-})
-
-test('domains: unexpected resolver errors are not swallowed', async () => {
-  const d = domains.add(UUID, 'a', { hostname: 'app.example.com' }, S)
-  const boom = { resolveTxt: async () => { const e = new Error('kaput'); e.code = 'EBADRESP'; throw e }, resolveCname: async () => [], resolve4: async () => [] }
-  await assert.rejects(() => domains.check(d, S, boom), /kaput/)
-})
-
-test('domains: certificate gate only opens for verified, unblocked domains of live servers', async () => {
-  const d = domains.add(UUID, 'a', { hostname: 'app.example.com' }, S)
-  const alive = () => true
-  assert.equal(domains.mayIssueCertificate('app.example.com', S, alive), false) // unverified
-  const rec = domains.recordsFor(d, S)
-  await domains.check(d, S, fakeResolver({ txt: { [rec.ownership.host]: [rec.ownership.value] } }))
-  assert.equal(domains.mayIssueCertificate('APP.example.com', S, alive), true)
-  assert.equal(domains.mayIssueCertificate('app.example.com', S, () => false), false) // server gone
-  assert.equal(domains.mayIssueCertificate('app.example.com', { ...S, blockedDomains: ['example.com'] }, alive), false)
-  assert.equal(domains.mayIssueCertificate('nothere.example.com', S, alive), false)
-  assert.equal(domains.mayIssueCertificate('not a host', S, alive), false)
-})
-
-// ── ssh keys ─────────────────────────────────────────────────────────
 function ed25519Line (comment = 'me@laptop') {
   const type = Buffer.from('ssh-ed25519'); const key = crypto.randomBytes(32)
   const blob = Buffer.concat([u32(type.length), type, u32(key.length), key])

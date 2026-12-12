@@ -319,21 +319,25 @@ test('admin reply to a ticket notifies the user; a closed status sticks', async 
 })
 
 // ── caddy ask ────────────────────────────────────────────────────────
-test('caddy ask: disabled without INTERNAL_SECRET; needs the secret; only verified domains pass', async () => {
+test('caddy ask: disabled without INTERNAL_SECRET; needs the secret; only proven addresses pass', async () => {
   const app = await build()
-  const d = domains.add(SRV, 'acc', { hostname: 'app.example.com' }, settings)
+  const subs = require('../lib/platform/subdomains')
+  subs._reset()
+  Object.assign(settings, { sitesDomain: 'sites.example', publicIp: '192.0.2.1', domainRoutingEnabled: true })
+  domains.add(SRV, 'acc', { hostname: 'example.com' }, settings)
   persistedStore.set('dev-1', { deviceId: 'dev-1', uuid: SRV, state: 'running', sshPort: 1 })
-  assert.equal((await app.inject({ method: 'GET', url: '/internal/caddy/ask?domain=app.example.com' })).statusCode, 404)
+  const ask = async (query) => (await app.inject({ method: 'GET', url: `/internal/caddy/ask?${query}` })).statusCode
+  assert.equal(await ask('domain=app.example.com'), 404)
   process.env.INTERNAL_SECRET = 's3cret'
-  assert.equal((await app.inject({ method: 'GET', url: '/internal/caddy/ask?domain=app.example.com' })).statusCode, 404)
-  assert.equal((await app.inject({ method: 'GET', url: '/internal/caddy/ask?domain=app.example.com&secret=wrong' })).statusCode, 404)
-  assert.equal((await app.inject({ method: 'GET', url: '/internal/caddy/ask?domain=app.example.com&secret=s3cret' })).statusCode, 404) // unverified
-  const dns = require('node:dns').promises; const orig = dns.resolveTxt
-  const recs = domains.recordsFor(d, settings)
-  dns.resolveTxt = async () => [[recs.ownership.value]]
-  try { await domains.check(d, settings) } finally { dns.resolveTxt = orig }
-  assert.equal((await app.inject({ method: 'GET', url: '/internal/caddy/ask?domain=app.example.com&secret=s3cret' })).statusCode, 200)
-  assert.equal((await app.inject({ method: 'GET', url: '/internal/caddy/ask?domain=other.example.com&secret=s3cret' })).statusCode, 404)
+  assert.equal(await ask('domain=app.example.com&secret=wrong'), 404)
+  assert.equal(await ask('domain=app.example.com&secret=s3cret'), 404) // not added yet
+  const resolver = { resolveCname: async () => [domains.cnameTargetFor(SRV, 'sites.example')] }
+  await subs.addOwn(SRV, { domain: 'example.com', name: 'app', port: 80 }, { plan: { maxSubdomains: 5 }, settings, resolver })
+  assert.equal(await ask('domain=app.example.com&secret=s3cret'), 200)
+  assert.equal(await ask('domain=other.example.com&secret=s3cret'), 404)
+  settings.domainRoutingEnabled = false
+  assert.equal(await ask('domain=app.example.com&secret=s3cret'), 404)
+  Object.assign(settings, { sitesDomain: '', publicIp: '' })
 })
 
 test('host-layer switches are refused until the operator declares the layer exists', async () => {

@@ -17,6 +17,7 @@ const accounts = require('../lib/platform/accounts')
 const plans = require('../lib/platform/plans')
 const forwards = require('../lib/platform/forwards')
 const domains = require('../lib/platform/domains')
+const customerIp = require('../lib/platform/customer-ip')
 const tickets = require('../lib/platform/tickets')
 const notifications = require('../lib/platform/notifications')
 const billing = require('../lib/platform/billing')
@@ -347,7 +348,7 @@ module.exports = async function adminPlatformRoutes (app) {
   // ── domains (A8) ─────────────────────────────────────────────────────
   // ── extra addresses: list, pause/resume, take down ───────────────────
   app.get('/api/admin/subdomains', viewer, async () => ok({
-    items: require('../lib/platform/subdomains').all().map(s => ({ name: s.name, host: settings.sitesDomain ? `${s.name}.${settings.sitesDomain}` : null, uuid: s.uuid, port: s.port, mode: s.mode, suspended: !!s.suspended, createdAt: s.createdAt }))
+    items: require('../lib/platform/subdomains').all().map(s => ({ name: s.name, host: s.domain ? s.name : (settings.sitesDomain ? `${s.name}.${settings.sitesDomain}` : null), own: !!s.domain, waiting: !!s.domain && !s.verified, uuid: s.uuid, port: s.port, mode: s.mode, suspended: !!s.suspended, createdAt: s.createdAt }))
   }))
   app.post('/api/admin/subdomains/:name/suspend', support, async (request, reply) => {
     try {
@@ -387,6 +388,7 @@ module.exports = async function adminPlatformRoutes (app) {
   app.delete('/api/admin/domains/:domainId', support, async (request, reply) => {
     const d = domains.get(request.params.domainId)
     if (!d) return reply.code(404).send({ success: false, error: 'Domain not found' })
+    require('../lib/platform/subdomains').removeUnder(d.uuid, d.hostname)
     domains.remove(d.uuid, d.domainId)
     note(request, 'domain.takedown', d.hostname)
     return ok({ removed: true })
@@ -397,6 +399,7 @@ module.exports = async function adminPlatformRoutes (app) {
     switches: { maintenanceMode: settings.maintenanceMode, salesPaused: settings.salesPaused, maxServers: settings.maxServers, applyPlanLimits: settings.applyPlanLimits, portForwardingEnforced: settings.portForwardingEnforced, domainRoutingEnabled: settings.domainRoutingEnabled, udpRequestsOpen: settings.udpRequestsOpen, accountDeletionSweepEnabled: settings.accountDeletionSweepEnabled, backupVerifyEnabled: settings.backupVerifyEnabled },
     config: { sitesDomain: settings.sitesDomain, panelDomain: settings.panelDomain, publicIp: settings.publicIp, forwardPortStart: settings.forwardPortStart, forwardPortEnd: settings.forwardPortEnd, backupIntervalHours: settings.backupIntervalHours, backupRetention: settings.backupRetention, accountDeletionDelayDays: settings.accountDeletionDelayDays, maxDomainsPerServer: settings.maxDomainsPerServer, requireDeviceHeader: settings.requireDeviceHeader },
     announcements: notifications.allAnnouncements(),
+    customerIp: { current: customerIp.current(settings), configured: settings.customerIp, previous: customerIp.previous(settings) },
     health: health.getHealth(),
     alertsConfigured: outbound.alertsConfigured(), mailConfigured: outbound.mailConfigured()
   }))
@@ -428,6 +431,35 @@ module.exports = async function adminPlatformRoutes (app) {
     Object.assign(settings, changes); saveSettings()
     note(request, 'settings.update', null, changes)
     return ok({ applied: changes })
+  })
+
+  // The address customers put in their own A record. The old one is kept for
+  // the grace period, and the people affected can be told in the same step.
+  app.post('/api/admin/ops/customer-ip', owner, async (request, reply) => {
+    const { ip, graceDays = 30, notify = false } = request.body || {}
+    try {
+      const moved = customerIp.change(settings, ip, graceDays)
+      saveSettings()
+      if (notify && moved.from) {
+        const when = moved.until ? ` before ${new Date(moved.until).toISOString().slice(0, 10)}` : ' now'
+        notifications.announce({
+          title: 'Update your domain DNS record',
+          body: `Our address is changing. In your domain's DNS, change the A record from ${moved.from} to ${moved.to}${when}.`,
+          level: 'urgent', audience: 'domains', expiresAt: moved.until
+        }, request.admin.username)
+      }
+      note(request, 'customer-ip.change', null, moved)
+      return ok(moved)
+    } catch (err) { return bad(reply, err) }
+  })
+  app.post('/api/admin/ops/customer-ip/grace', owner, async (request, reply) => {
+    const { ip, graceDays } = request.body || {}
+    try {
+      customerIp.setGrace(settings, ip, graceDays)
+      saveSettings()
+      note(request, 'customer-ip.grace', null, { ip, graceDays })
+      return ok({ previous: customerIp.previous(settings) })
+    } catch (err) { return bad(reply, err) }
   })
 
   app.post('/api/admin/ops/announcements', support, async (request, reply) => {

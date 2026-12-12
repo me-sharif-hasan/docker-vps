@@ -99,7 +99,7 @@ test('a suspended address stops serving but is still listed', () => {
   assert.ok(subs.lookup('bad-actor'))
 })
 
-test('plans carry maxSubdomains: 5 for the app server, 0 for a free lab', () => {
-  assert.equal(plans.get('app-server-1').maxSubdomains, 5)
+test('plans carry maxSubdomains: 20 for the app server, 0 for a free lab', () => {
+  assert.equal(plans.get('app-server-1').maxSubdomains, 20)
   assert.equal(plans.get('free-lab').maxSubdomains, 0)
 })

@@ -137,7 +137,10 @@ module.exports = async function panelRoutes (app) {
       account: accounts.publicView(account),
       plan: svc.planView(plan),
       servers: svc.serversForAccount(account).map(({ deviceId, ...s }) => s),
-      announcements: notifications.activeAnnouncements().map(a => ({ id: a.id, title: a.title, body: a.body, level: a.level })),
+      announcements: notifications.noticesFor({
+        subscriber: svc.serversForAccount(account).some(s => s.kind === 'server'),
+        hasDomains: svc.serversForAccount(account).some(s => domains.list(s.uuid).length > 0)
+      }),
       unreadNotifications: notifications.unreadCount(account.accountId),
       capabilities: svc.capabilities()
     })
@@ -324,7 +327,7 @@ module.exports = async function panelRoutes (app) {
   })
 
   // ── extra addresses: <name>.<sitesDomain> -> a port inside the server ──
-  const subBody = { type: 'object', properties: { name: { type: 'string', maxLength: 40 }, port: { type: 'integer' }, mode: { type: 'string', maxLength: 20 } } }
+  const subBody = { type: 'object', properties: { name: { type: 'string', maxLength: 100 }, domain: { type: 'string', maxLength: 260 }, port: { type: 'integer' }, mode: { type: 'string', maxLength: 20 } } }
 
   app.get('/api/panel/servers/:uuid/subdomains', limited(60), async (request, reply) => {
     const server = serverOr404(request, reply); if (!server) return
@@ -335,7 +338,10 @@ module.exports = async function panelRoutes (app) {
     const server = serverOr404(request, reply); if (!server) return
     if (!savedOnly(reply, server)) return
     try {
-      const s = subdomains.add(server.uuid, request.body, { plan: svc.planForAccount(request.account) })
+      const plan = svc.planForAccount(request.account)
+      const s = request.body.domain
+        ? await subdomains.addOwn(server.uuid, request.body, { plan, settings })
+        : subdomains.add(server.uuid, request.body, { plan })
       note(request, 'subdomain.add', server.uuid, { name: s.name, port: s.port, mode: s.mode })
       return ok(svc.subdomainView(s, settings.sitesDomain))
     } catch (err) { return reply.code(err.statusCode || 400).send({ success: false, error: err.message }) }
@@ -393,7 +399,7 @@ module.exports = async function panelRoutes (app) {
 
   // ── domains (U5) ─────────────────────────────────────────────────────
   app.post('/api/panel/servers/:uuid/domains', limited(10, {
-    schema: { body: { type: 'object', required: ['hostname'], properties: { hostname: { type: 'string', maxLength: 260 }, appPort: { type: ['integer', 'null'] } } } }
+    schema: { body: { type: 'object', required: ['hostname'], properties: { hostname: { type: 'string', maxLength: 260 } } } }
   }), async (request, reply) => {
     const server = serverOr404(request, reply); if (!server) return
     if (!savedOnly(reply, server)) return
@@ -419,6 +425,7 @@ module.exports = async function panelRoutes (app) {
     const server = serverOr404(request, reply); if (!server) return
     const d = domains.get(request.params.domainId)
     if (!d || !domains.remove(server.uuid, d.domainId)) return notFound(reply, 'Domain')
+    subdomains.removeUnder(server.uuid, d.hostname)
     note(request, 'domain.remove', server.uuid, { hostname: d.hostname })
     return ok({ removed: true })
   })

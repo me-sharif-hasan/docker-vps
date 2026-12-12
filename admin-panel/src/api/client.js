@@ -168,6 +168,8 @@ export const api = {
   announce: (body) => request('/api/admin/ops/announcements', { method: 'POST', body }),
   removeAnnouncement: (id) => request(`/api/admin/ops/announcements/${id}`, { method: 'DELETE' }),
   testAlert: () => request('/api/admin/ops/test-alert', { method: 'POST' }),
+  setCustomerIp: (ip, graceDays, notify) => request('/api/admin/ops/customer-ip', { method: 'POST', body: { ip, graceDays, notify } }),
+  setCustomerIpGrace: (ip, graceDays) => request('/api/admin/ops/customer-ip/grace', { method: 'POST', body: { ip, graceDays } }),
 
   // Hosts (extra machines that run labs)
   hosts: () => request('/api/admin/hosts'),

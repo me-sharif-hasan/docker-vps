@@ -301,29 +301,34 @@ test('port forwards: with the persisted-labs switch off the account is on the fr
 })
 
 test('domains: add, DNS check with a fake resolver, remove; platform domains refused', async () => {
-  seed(); seedSaved(); domains._reset(); settings.sitesDomain = 'labs-sites.example'
+  seed(); seedSaved(); domains._reset()
+  Object.assign(settings, { sitesDomain: 'labs-sites.example', publicIp: '192.0.2.1' })
   const dns = require('node:dns').promises
-  const original = { txt: dns.resolveTxt, cname: dns.resolveCname }
+  const original = { ns: dns.resolveNs, cname: dns.resolveCname, a: dns.resolve4, aaaa: dns.resolve6, caa: dns.resolveCaa }
   const app = await build()
   const headers = await signIn(app, 'dev-A')
   const base = `/api/panel/servers/${SRV_A}/domains`
   assert.equal((await app.inject({ method: 'POST', url: base, headers, payload: { hostname: 'x.labs-sites.example' } })).statusCode, 400)
-  const created = await app.inject({ method: 'POST', url: base, headers, payload: { hostname: 'app.example.com', appPort: 3000 } })
+  const created = await app.inject({ method: 'POST', url: base, headers, payload: { hostname: 'example.com' } })
   assert.equal(created.statusCode, 200, created.body)
   const view = j(created)
   assert.equal(view.status, 'pending')
-  assert.match(view.records.routing.value, /\.labs-sites\.example$/)
+  const [a, cname] = view.records.items
+  assert.match(cname.value, /\.cname\.labs-sites\.example$/)
 
-  const nf = () => { const e = new Error('nf'); e.code = 'ENOTFOUND'; throw e }
-  dns.resolveTxt = async (h) => { if (h === view.records.ownership.host) return [[view.records.ownership.value]]; return nf() }
-  dns.resolveCname = async () => [view.records.routing.value]
+  dns.resolveNs = async () => { throw new Error('offline test') }
+  dns.resolveCname = async () => [cname.value]
+  dns.resolve4 = async () => [a.value]
+  dns.resolve6 = async () => []
+  dns.resolveCaa = async () => []
   try {
-    const checked = await app.inject({ method: 'POST', url: `${base}/${view.domainId}/check`, headers })
-    assert.equal(j(checked).verified, true)
-    assert.equal(j(checked).status, 'ready') // routed, but routing is not live: honest status
-    settings.domainRoutingEnabled = true
-    assert.equal(j(await app.inject({ method: 'POST', url: `${base}/${view.domainId}/check`, headers })).status, 'live')
-  } finally { dns.resolveTxt = original.txt; dns.resolveCname = original.cname; settings.domainRoutingEnabled = false; settings.sitesDomain = '' }
+    const checked = j(await app.inject({ method: 'POST', url: `${base}/${view.domainId}/check`, headers }))
+    assert.equal(checked.verified, true)
+    assert.equal(checked.status, 'ready')
+  } finally {
+    Object.assign(dns, { resolveNs: original.ns, resolveCname: original.cname, resolve4: original.a, resolve6: original.aaaa, resolveCaa: original.caa })
+    Object.assign(settings, { sitesDomain: '', publicIp: '' })
+  }
   assert.equal((await app.inject({ method: 'DELETE', url: `${base}/${view.domainId}`, headers })).statusCode, 200)
 })
 

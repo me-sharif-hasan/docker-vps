@@ -58,8 +58,12 @@ function applyDefaults (loaded) {
   if (typeof loaded.sitesDomain !== 'string') loaded.sitesDomain = '' // e.g. labs-sites.example - user sites live here, not on the panel domain
   if (typeof loaded.panelDomain !== 'string') loaded.panelDomain = ''
   if (typeof loaded.publicIp !== 'string') loaded.publicIp = ''
+  // What customers point their own root domain at; empty = publicIp. Old
+  // addresses stay accepted until their grace date (lib/platform/customer-ip.js).
+  if (typeof loaded.customerIp !== 'string') loaded.customerIp = ''
+  if (!Array.isArray(loaded.customerIpPrevious)) loaded.customerIpPrevious = []
   if (!Array.isArray(loaded.blockedDomains)) loaded.blockedDomains = []
-  if (typeof loaded.maxDomainsPerServer !== 'number') loaded.maxDomainsPerServer = 5
+  if (typeof loaded.maxDomainsPerServer !== 'number') loaded.maxDomainsPerServer = 2
   if (typeof loaded.accountDeletionDelayDays !== 'number') loaded.accountDeletionDelayDays = 7
   if (typeof loaded.accountDeletionSweepEnabled !== 'boolean') loaded.accountDeletionSweepEnabled = false // destructive: off until you turn it on
   if (typeof loaded.backupVerifyEnabled !== 'boolean') loaded.backupVerifyEnabled = false

@@ -177,7 +177,7 @@ test('extra addresses: a subscriber adds, edits and deletes them; others cannot 
 
   const r0 = await post(app, '/labs/app-server/subdomains', base)
   const empty = r0.json().data
-  assert.equal(empty.limit, 5)
+  assert.equal(empty.limit, 20)
   assert.deepEqual(empty.items, [])
 
   const r1 = await post(app, '/labs/app-server/subdomains/add', { ...base, name: 'my-shop', port: 3000 })

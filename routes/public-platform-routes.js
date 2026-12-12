@@ -2,11 +2,9 @@
 
 const crypto = require('crypto')
 const { settings } = require('../settings')
-const persistedStore = require('../lib/persisted-lab-store')
-const { sessions } = require('../lib/session-store')
 const notifications = require('../lib/platform/notifications')
 const abuseReports = require('../lib/platform/abuse-reports')
-const domains = require('../lib/platform/domains')
+const subdomains = require('../lib/platform/subdomains')
 const audit = require('../lib/platform/audit')
 
 // Unauthenticated platform routes.
@@ -17,7 +15,7 @@ module.exports = async function publicPlatformRoutes (app) {
     data: {
       ok: !settings.maintenanceMode,
       maintenance: !!settings.maintenanceMode,
-      announcements: notifications.activeAnnouncements().map(a => ({ title: a.title, body: a.body, level: a.level }))
+      announcements: notifications.noticesFor().map(a => ({ title: a.title, body: a.body, level: a.level }))
     }
   }))
 
@@ -35,8 +33,8 @@ module.exports = async function publicPlatformRoutes (app) {
     }
   })
 
-  // Caddy "ask" endpoint (on-demand TLS): 200 only for a verified, unblocked
-  // custom domain of a server that still exists. DISABLED unless
+  // Caddy "ask" endpoint (on-demand TLS): 200 only for a proven, live
+  // own-domain address whose certificate is ours to hold. DISABLED unless
   // INTERNAL_SECRET is set, and the secret must be passed as ?secret=, so a
   // request that merely reaches this app through a local reverse proxy
   // cannot use it.
@@ -47,8 +45,8 @@ module.exports = async function publicPlatformRoutes (app) {
     const a = Buffer.from(given); const b = Buffer.from(expected)
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return reply.code(404).send()
 
-    const exists = (uuid) => !!persistedStore.findByUuid(uuid) || sessions.has(uuid)
-    return domains.mayIssueCertificate(request.query.domain, settings, exists)
+    const entry = settings.domainRoutingEnabled ? subdomains.lookupHost(request.query.domain) : null
+    return entry && entry.mode === 'managed'
       ? reply.code(200).send('ok')
       : reply.code(404).send()
   })

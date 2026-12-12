@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { api } from '../../api/client'
 import usePolling from '../../hooks/usePolling'
 import ConfirmButton from '../../components/ConfirmButton'
+import CustomerIp from './CustomerIp'
 import { Btn, Panel, Rows, Err, inputCls, useDo, when } from '../../components/kit'
 
 export default function Domains() {
@@ -12,6 +13,7 @@ export default function Domains() {
   return (
     <div className="space-y-5">
       <Err>{error || act.error}</Err>
+      <CustomerIp />
       <Panel title="Customer domains">
         <Rows head={['Domain', 'Server', 'Ownership', 'Routed', 'Last check', 'Blocked', '']} empty="No domains."
           rows={(data?.domains || []).map((d) => [d.hostname, String(d.uuid).slice(0, 8), d.verified ? 'verified' : 'pending', String(!!d.routed), when(d.lastCheckAt), d.blocked ? 'BLOCKED' : '-',
