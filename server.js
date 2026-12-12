@@ -55,6 +55,13 @@ app.register(fastifyStatic, {
 })
 app.get('/dashboard', (request, reply) => reply.redirect('/dashboard/'))
 
+// Temporary (302), so changing the panel domain takes effect at once.
+const panelAddress = require('./lib/platform/panel-address')
+app.addHook('onRequest', async (request, reply) => {
+  const to = panelAddress.redirectFor(request)
+  if (to) return reply.redirect(to, 302)
+})
+
 // User panel (user-panel/, built with `npm run build` there). Same idea as
 // the admin panel: static files only, data gated by /api/panel/* session
 // tokens (routes/panel-routes.js). decorateReply: false because

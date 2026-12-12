@@ -17,6 +17,7 @@ const { refusal } = require('../lib/platform/reason')
 const domains = require('../lib/platform/domains')
 const notifications = require('../lib/platform/notifications')
 const { alertsFor } = require('../lib/platform/alerts-for')
+const { panelUrl } = require('../lib/platform/panel-address')
 
 // What the app needs for its App Server screens. Under /labs/*, so the
 // bearer guard in server.js applies. Account changes additionally require the
@@ -34,7 +35,8 @@ const savedServer = (id) => {
   return record && record.state !== 'deleted' ? record : null
 }
 
-const view = (account) => ({
+const view = (account, request) => ({
+  ...(panelUrl(request) ? { panelUrl: panelUrl(request) } : {}),
   email: account.googleSub ? account.email : null,
   googleLinked: !!account.googleSub,
   hasPassword: !!account.passwordHash
@@ -178,7 +180,7 @@ module.exports = async function appServerRoutes (app) {
 
   app.post('/labs/panel/account', { config: limit(30), schema: body({}, []) }, async (request, reply) => {
     const account = ownedAccount(request, reply)
-    return account ? ok(view(account)) : reply
+    return account ? ok(view(account, request)) : reply
   })
 
   app.post('/labs/panel/google', { config: limit(10), schema: body({ idToken }, ['idToken']) }, async (request, reply) => {
@@ -188,7 +190,7 @@ module.exports = async function appServerRoutes (app) {
       const identity = await google.verifyIdToken(request.body.idToken)
       const linked = credentials.linkGoogle(account.accountId, identity)
       note(linked, 'account.google.link')
-      return ok(view(linked))
+      return ok(view(linked, request))
     } catch (err) { return refuse(reply, err) }
   })
 
@@ -202,7 +204,7 @@ module.exports = async function appServerRoutes (app) {
       const identity = await google.verifyIdToken(request.body.idToken)
       const updated = await credentials.setPassword(account.accountId, identity, request.body.password)
       note(updated, 'account.password.set')
-      return ok(view(updated))
+      return ok(view(updated, request))
     } catch (err) { return refuse(reply, err) }
   })
 }

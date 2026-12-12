@@ -15,6 +15,7 @@ const subdomains = require('../lib/platform/subdomains')
 const accessRules = require('../lib/platform/access-rules')
 const sshKeys = require('../lib/platform/ssh-keys')
 const notifications = require('../lib/platform/notifications')
+const { panelUrl } = require('../lib/platform/panel-address')
 const tickets = require('../lib/platform/tickets')
 const audit = require('../lib/platform/audit')
 const outbound = require('../lib/platform/outbound')
@@ -70,7 +71,7 @@ module.exports = async function panelRoutes (app) {
     const { uuid, deviceId } = request.body
     if (!isValidUuid(uuid) || !deviceOwnsUuid(deviceId, uuid, svc.serverDeps())) return notFound(reply)
     const { code, expiresAt } = panelAuth.createPairingCode(deviceId)
-    return ok({ code, expiresAt })
+    return ok({ code, expiresAt, panelUrl: panelUrl(request) })
   })
 
   app.post('/api/panel/signin', {
