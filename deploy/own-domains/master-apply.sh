@@ -27,6 +27,7 @@ if ! command -v caddy >/dev/null; then
 fi
 
 # the secret is generated here and never printed
+[ -z "$(tail -c1 "$APP/.env")" ] || echo >> "$APP/.env"
 grep -q '^INTERNAL_SECRET=' "$APP/.env" || echo "INTERNAL_SECRET=$(openssl rand -hex 24)" >> "$APP/.env"
 grep -q '^HOST_LAYER_DOMAINS=' "$APP/.env" || echo "HOST_LAYER_DOMAINS=1" >> "$APP/.env"
 grep -q '^SNI_FALLBACK=on' "$APP/.env" || { echo "SNI_FALLBACK=on is missing from .env; unknown names would be dropped"; exit 1; }
@@ -40,14 +41,20 @@ systemctl enable caddy >/dev/null 2>&1
 systemctl restart caddy || { echo "caddy did not start"; journalctl -u caddy -n 20 --no-pager; exit 1; }
 
 check() { curl -s -o /dev/null -w "%{http_code}" --max-time 8 --resolve "$1:443:127.0.0.1" "https://$1/" || true; }
-NAMES=$(grep -rhE '^\s*server_name\s' /etc/nginx/sites-enabled/ | sed -E 's/^\s*server_name\s+//; s/;.*$//' | tr ' ' '\n' | grep -E '^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$' | sort -u)
+NAMES=$(grep -RhE '^\s*server_name\s' /etc/nginx/sites-enabled/ | sed -E 's/^\s*server_name\s+//; s/;.*$//' | tr ' ' '\n' | grep -E '^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$' | sort -u)
 declare -A BEFORE
 for h in $NAMES; do BEFORE[$h]=$(check "$h"); done
 
 bash "$HERE/nginx-map.sh" /etc/nginx/sites-enabled "$DOMAIN" "$FRONT" > /etc/nginx/stream.conf || rollback "could not write stream.conf"
 
-# plain http for any other name goes to https
-if ! grep -rqE 'listen\s+80\s+default_server' /etc/nginx/sites-enabled/; then
+# plain http for any other name goes to https. nginx's stock welcome site holds
+# that place on a fresh install: switch it off, and let the revert put it back.
+STOCK=/etc/nginx/sites-enabled/default
+if [ -L $STOCK ] && grep -qE '^\s*root\s+/var/www/html;' $STOCK && grep -qE '^\s*server_name\s+_;' $STOCK; then
+  readlink -f $STOCK > $D/default.disabled
+  rm $STOCK
+fi
+if ! grep -RqE --exclude=serverkit-redirect 'listen\s+80\s+default_server' /etc/nginx/sites-enabled/; then
   cat > /etc/nginx/sites-enabled/serverkit-redirect <<'VHOST'
 server {
     listen 80 default_server;

@@ -5,7 +5,7 @@
 # Usage: nginx-map.sh <sites-enabled dir> <sites domain> <front door ip or "">
 set -eu
 SITES=$1; DOMAIN=$2; FRONT=$3
-names=$(grep -rhE '^\s*server_name\s' "$SITES" | sed -E 's/^\s*server_name\s+//; s/;.*$//' | tr ' ' '\n' \
+names=$(grep -RhE '^\s*server_name\s' "$SITES" | sed -E 's/^\s*server_name\s+//; s/;.*$//' | tr ' ' '\n' \
   | grep -E '^[A-Za-z0-9.-]+\.[A-Za-z]{2,}$' | sort -u)
 cat <<HEAD
 # Port 443 is read by SNI. Written by deploy/own-domains/master-apply.sh.

@@ -156,3 +156,10 @@ test('edge proxy: serves a proven own-domain host from its lab port', () => {
   assert.deepEqual(edge.resolve({ headers: { host: 'app.shop.com:443' } }, deps), { uuid: 'u', port: 3000 })
   assert.equal(edge.resolve({ headers: { host: 'nope.shop.com' } }, deps), null)
 })
+
+test('with no customer address set, a root check says so instead of naming null', async () => {
+  const resolver = { resolveCname: async () => ['t.cname.example'], resolve4: async () => ['203.0.113.9'] }
+  const r = await require('../lib/platform/dns-proof').checkHost({ host: 'shop.test', base: 'shop.test', target: 't.cname.example', settings: {}, resolver })
+  assert.equal(r.ok, false)
+  assert.match(r.problem, /not set up yet/)
+})
