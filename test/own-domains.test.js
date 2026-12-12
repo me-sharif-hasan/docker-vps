@@ -163,3 +163,13 @@ test('with no customer address set, a root check says so instead of naming null'
   assert.equal(r.ok, false)
   assert.match(r.problem, /not set up yet/)
 })
+
+test('a DNS problem carries a code and its values beside the English text', async () => {
+  const proof = require('../lib/platform/dns-proof')
+  const resolver = { resolveCname: async () => ['other.example'], resolve4: async () => [] }
+  const r = await proof.checkHost({ host: 'app.shop.test', base: 'shop.test', target: 't.cname.example', settings: {}, resolver })
+  assert.deepEqual(r.reason, { code: 'dns_wrong_target', params: { host: 'app.shop.test', found: 'other.example', expected: 't.cname.example' } })
+  const whole = await proof.checkDomain({ base: 'shop.test', target: 't.cname.example', settings: { publicIp: '192.0.2.1' }, resolver })
+  assert.equal(whole.reasons.length, whole.detail.length)
+  assert.equal(whole.reasons[0].params.host, '*.shop.test')
+})

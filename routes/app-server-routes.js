@@ -13,6 +13,7 @@ const audit = require('../lib/platform/audit')
 const svc = require('../lib/platform/service')
 const lifecycle = require('../lib/persisted-lab-lifecycle')
 const subdomains = require('../lib/platform/subdomains')
+const { refusal } = require('../lib/platform/reason')
 const domains = require('../lib/platform/domains')
 const notifications = require('../lib/platform/notifications')
 
@@ -80,7 +81,7 @@ module.exports = async function appServerRoutes (app) {
     return accounts.ensureForDevice(id, svc.purchaseTokenFor(id))
   }
 
-  const refuse = (reply, err) => reply.code(err.statusCode || 400).send({ success: false, error: err.message })
+  const refuse = (reply, err) => reply.code(err.statusCode || 400).send({ success: false, error: err.message, ...(err.reason || {}) })
   const note = (account, action) => audit.record({ actor: { type: 'user', id: account.accountId }, accountId: account.accountId, action, meta: {} })
 
   app.post('/labs/app-server/name', {
@@ -128,11 +129,11 @@ module.exports = async function appServerRoutes (app) {
   // The owner's own domains: list one, read its records, check them.
   const listed = (b) => {
     const d = domains.find(b.uuid, String(b.domain).trim().toLowerCase())
-    if (!d) throw Object.assign(new Error('Domain not found'), { statusCode: 404 })
+    if (!d) throw refusal('domain_not_found', 'Domain not found', { statusCode: 404 })
     return d
   }
   subAction('/labs/app-server/domains/add', ['domain'], (b, account) => {
-    if (!svc.planForAccount(account).maxSubdomains) throw Object.assign(new Error('Your plan does not include own domains'), { statusCode: 403 })
+    if (!svc.planForAccount(account).maxSubdomains) throw refusal('plan_no_domains', 'Your plan does not include own domains', { statusCode: 403 })
     const d = domains.add(b.uuid, account.accountId, { hostname: b.domain }, settings)
     note(account, 'domain.add')
     return svc.domainView(d)
