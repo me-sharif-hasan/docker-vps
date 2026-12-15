@@ -29,6 +29,7 @@ import Tickets from '../views/platform/Tickets'
 import Admins from '../views/platform/Admins'
 import Recovery from '../views/platform/Recovery'
 import Registered from '../views/platform/Registered'
+import ApiClients from '../views/platform/ApiClients'
 
 const pages = {
   '/': Dashboard,
@@ -42,6 +43,7 @@ const pages = {
   '/fleet': Fleet,
   '/hosts': Hosts,
   '/plans': Plans,
+  '/api-clients': ApiClients,
   '/billing': Billing,
   '/capacity': Capacity,
   '/backups': Backups,

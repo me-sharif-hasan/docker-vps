@@ -127,6 +127,8 @@ app.register(adminRoutes)
 app.register(panelRoutes)
 app.register(adminPlatformRoutes)
 app.register(require('./routes/dr-routes'))
+app.register(require('./routes/api-v1-routes'))
+app.register(require('./routes/admin-api-routes'))
 app.register(publicPlatformRoutes)
 app.register(adminHostsRoutes)
 app.register(adminDeviceRoutes)
@@ -145,6 +147,8 @@ const start = async () => {
     const persistedLabs = require('./lib/persisted-lab-lifecycle')
     require('./lib/platform/key-sync').register(persistedLabs)
     startBackgroundReconciliation()
+    // Charges API VMs per second and stops them when their client is out of credits.
+    require('./lib/api/vms').startMeter()
     if (process.env.SNI_ROUTER !== 'off') require('./lib/sni-router').start()
     if (process.env.EDGE_PROXY !== 'off') { require('./lib/lab-net').start(); require('./lib/edge-proxy').start() }
     // Host health: every two minutes once any extra machine exists or the

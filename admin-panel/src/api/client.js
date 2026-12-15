@@ -153,6 +153,17 @@ export const api = {
   createGrant: (body) => request('/api/admin/billing/grants', { method: 'POST', body }),
   revokeGrant: (id) => request(`/api/admin/billing/grants/${id}/revoke`, { method: 'POST' }),
 
+  apiPolicy: () => request('/api/admin/api-policy'),
+  saveApiPolicy: (body) => request('/api/admin/api-policy', { method: 'PUT', body }),
+  previewApiPolicy: (params, sizes) => request('/api/admin/api-policy/preview', { method: 'POST', body: { params, sizes } }),
+  apiClients: () => request('/api/admin/api-clients'),
+  apiClient: (id) => request(`/api/admin/api-clients/${id}`),
+  createApiClient: (body) => request('/api/admin/api-clients', { method: 'POST', body }),
+  updateApiClient: (id, body) => request(`/api/admin/api-clients/${id}`, { method: 'PATCH', body }),
+  addApiCredits: (id, credits, reason) => request(`/api/admin/api-clients/${id}/credits`, { method: 'POST', body: { credits, reason } }),
+  createApiKey: (id, label) => request(`/api/admin/api-clients/${id}/keys`, { method: 'POST', body: { label } }),
+  revokeApiKey: (id, keyId) => request(`/api/admin/api-clients/${id}/keys/${keyId}`, { method: 'DELETE' }),
+
   capacity: () => request('/api/admin/capacity'),
   backupsOverview: () => request('/api/admin/backups'),
 

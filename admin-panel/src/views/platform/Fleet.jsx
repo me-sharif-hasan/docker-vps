@@ -18,7 +18,7 @@ export default function Fleet() {
         <input className={`${inputCls} mb-3`} type="search" aria-label="Search servers" placeholder="search by email, server name or ID" value={query} onChange={(e) => setQuery(e.target.value)} />
         <Rows head={['Server', 'Host', 'Email', 'State', 'Limits', 'Last backup', 'Backup status', 'Actions']} empty={q ? 'No server matches.' : 'No saved servers.'}
           rows={servers.map((s) => [
-            s.name ? `${s.name} (${s.uuid.slice(0, 8)})` : s.uuid.slice(0, 8), s.hostName || 'Master', s.email || (s.accountId ? `no email (${s.accountId.slice(0, 8)})` : '-'), <StatusPill key="st" status={s.state} />,
+            s.name ? `${s.name} (${s.uuid.slice(0, 8)})` : s.uuid.slice(0, 8), s.hostName || 'Master', s.email || (s.accountId ? `no email (${s.accountId.slice(0, 8)})` : (s.owner ? `API: ${s.owner}` : '-')), <StatusPill key="st" status={s.state} />,
             s.limits ? `${s.limits.memoryMb} MB / ${s.limits.disk}` : 'built-in',
             when(s.lastBackupAt), s.lastBackupError ? `FAILING: ${s.lastBackupError}` : s.backupCheck ? (s.backupCheck.ok ? 'verified readable' : 'verify failed') : '-',
             <span key="a" className="flex flex-wrap gap-2">

@@ -37,6 +37,8 @@ const customerRoutes = require('./admin-customer-routes')
 // they are, and lib/admin-auth.js for the older routes in admin-routes.js.
 
 const hostsStore = require('../lib/hosts/store')
+// An API VM's id is its uuid; its owner is the API client, not an account.
+const apiOwner = (uuid) => { const vm = require('../lib/api/vms').get(uuid); const c = vm && require('../lib/api/clients').get(vm.clientId); return c ? c.name : null }
 const hostName = (id) => (!id || id === 'local' ? 'Master' : ((hostsStore.get(id) || {}).name || 'Removed host'))
 
 module.exports = async function adminPlatformRoutes (app) {
@@ -220,7 +222,7 @@ module.exports = async function adminPlatformRoutes (app) {
       return {
         uuid: r.uuid, kind: 'server', hostId: r.hostId || 'local', hostName: hostName(r.hostId), state: r.state, sshPort: r.sshPort, createdAt: r.createdAt, accountId: acc ? acc.accountId : null,
         name: instanceNames.nameFor(r.uuid), email: acc?.email || null, deviceId: r.deviceId,
-        limits: r.limits || null, lastBackupAt: r.lastBackupAt || null, lastBackupError: r.lastBackupError || null,
+        owner: r.deviceId.startsWith('api-') ? apiOwner(r.uuid) : null, limits: r.limits || null, lastBackupAt: r.lastBackupAt || null, lastBackupError: r.lastBackupError || null,
         backupCheck: persistedLabs.getBackupCheck(r.uuid) || null, suspendedAt: r.suspendedAt || null
       }
     })

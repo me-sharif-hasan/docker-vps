@@ -182,6 +182,15 @@ the old behaviour stays (valid token + uuid).
   UDP requests, blocked domains, ops (settings, announcements, test alert),
   tamper-evident audit log (+ verify), tickets.
 
+### On-demand VM API — `/api/v1/*` (OAuth 2.0 client credentials)
+Server-to-server API for on-premise clients who pay by the second with credits. Interactive docs (Swagger UI) at `/api/v1/docs`, the OpenAPI document at `/api/v1/openapi.json` (written in `lib/api/openapi.js`; a test fails if routes and document drift apart).
+
+- **Clients and keys** are made in the admin panel under *API clients*: any number of clients, each with its own credit balance and any number of revocable key pairs. A revoked key stops working at once, even for tokens not yet expired.
+- **Pricing** (admin panel, *API clients*): a reference VPS price (default 5/month for 2 vCPU, 4 GB, 70 GB) is split by percentage between CPU, RAM and disk, scaled to the VM's size, plus a margin. Every change is a numbered version; a VM stores a snapshot of the price it was started under (`vm.pricing`, `vm.runs`) and keeps it until it stops. Min/max RAM, CPU and disk and the VM cap are set there too.
+- **Metering** (`lib/api/vms.js`): every 15 s, whole seconds of running time are charged in micro-credits, split at UTC midnight into per-day, per-VM usage (`lib/api/usage.js`). The saved server's own state decides whether the meter runs, so an admin stop or a crash is never billed past its end.
+- **No credits:** running VMs are stopped (data saved), the client cannot create or start VMs (`402 insufficient_credits`), and the existing reclaim sweep deletes the VMs after `reclaimGraceDays` unless credits come back first.
+- Each API VM is an ordinary saved server owned by an internal device id `api-<vmId>`; it shows in *Fleet* with its API client as owner.
+
 ### Public platform
 
 `GET /api/public/status`, `POST /api/public/abuse-report`,
