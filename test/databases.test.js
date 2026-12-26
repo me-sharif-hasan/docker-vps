@@ -105,6 +105,26 @@ test('one database per Google account, also from a second device or a race', asy
   await assert.rejects(databases.createFromApp({ deviceId: 'dev-2', idToken: 'sub-dev-1|dev-1@example.test', ip: '2.2.2.2', acceptTerms: true }), /already have/)
 })
 
+test('merging two accounts keeps their databases on the surviving one', async () => {
+  reset()
+  await make('dev-1')
+  await make('dev-2', '2.2.2.2')
+  const keep = accounts.findByDevice('dev-1')
+  accounts.merge(keep, accounts.findByDevice('dev-2'))
+  assert.deepEqual(store.all().map((r) => r.accountId), [keep.accountId, keep.accountId])
+})
+
+test('a web registration and the phone become one account', async () => {
+  reset()
+  const credentials = require('../lib/platform/credentials')
+  accounts.ensureForDevice('dev-1')
+  credentials.registerWithGoogle({ sub: 'sub-web', email: 'web@example.test' })
+  await databases.createFromApp({ deviceId: 'dev-1', idToken: 'sub-web|web@example.test', ip: '1.1.1.1', acceptTerms: true })
+  assert.equal(accounts.all().length, 1)
+  assert.equal(accounts.findByDevice('dev-1').googleSub, 'sub-web')
+  assert.equal(store.all()[0].accountId, accounts.all()[0].accountId)
+})
+
 test('a reinstalled app finds its database after proving the Google account', async () => {
   reset()
   const made = await make()
