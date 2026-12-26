@@ -85,6 +85,16 @@ export const api = {
   removeSubdomain: (uuid, name) => request(`${s(uuid)}/subdomains/${encodeURIComponent(name)}`, { method: 'DELETE' }),
   removeDomain: (uuid, id) => request(`${s(uuid)}/domains/${id}`, { method: 'DELETE' }),
 
+  // database
+  databases: () => request('/api/panel/databases'),
+  createDatabase: () => request('/api/panel/databases', { method: 'POST', body: { acceptTerms: true } }),
+  databaseConnections: (id) => request(`/api/panel/databases/${id}/connections`),
+  closeDatabaseConnection: (id, pid) => request(`/api/panel/databases/${id}/connections/${pid}`, { method: 'DELETE' }),
+  resetDatabasePassword: (id) => request(`/api/panel/databases/${id}/password`, { method: 'POST' }),
+  restoreDatabase: (id) => request(`/api/panel/databases/${id}/restore`, { method: 'POST' }),
+  emailDatabaseBackup: (id) => request(`/api/panel/databases/${id}/backup`, { method: 'POST' }),
+  deleteDatabase: (id) => request(`/api/panel/databases/${id}`, { method: 'DELETE' }),
+
   // keys
   keys: () => request('/api/panel/keys'),
   addKey: (publicKey, label, uuid) => request('/api/panel/keys', { method: 'POST', body: { publicKey, label, uuid: uuid || null } }),

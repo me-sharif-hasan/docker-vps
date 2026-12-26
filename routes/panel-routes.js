@@ -26,6 +26,7 @@ const consoleRoutes = require('./panel-console-routes')
 const orderRoutes = require('./panel-order-routes')
 const svc = require('../lib/platform/service')
 const { startSession } = require('../lib/platform/panel-session')
+const { requireSession } = require('../lib/platform/require-panel-session')
 
 // User panel API (user-panel/ SPA, served at /panel/).
 //
@@ -104,20 +105,6 @@ module.exports = async function panelRoutes (app) {
   })
 
   // ── session guard for everything below ───────────────────────────────
-  async function requireSession (request, reply) {
-    const header = request.headers.authorization
-    if (!header || !header.startsWith('Bearer ')) return reply.code(401).send({ success: false, error: 'Sign in required' })
-    try {
-      const p = panelAuth.verifyPanelToken(header.slice(7))
-      const account = accounts.getById(p.accountId)
-      if (!account || !accounts.sessionActive(p.sid)) throw new Error('revoked')
-      request.account = account
-      request.sid = p.sid
-      accounts.touchSession(p.sid)
-    } catch {
-      return reply.code(401).send({ success: false, error: 'Session expired, sign in again' })
-    }
-  }
   const guard = { preHandler: requireSession }
   const limited = (max, extra = {}) => ({ preHandler: requireSession, config: { rateLimit: { max, timeWindow: '1 minute' } }, ...extra })
 

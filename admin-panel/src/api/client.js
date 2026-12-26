@@ -143,6 +143,15 @@ export const api = {
   fleet: () => request('/api/admin/fleet'),
   fleetAction: (uuid, action) => request(`/api/admin/fleet/${uuid}/${action}`, { method: 'POST' }),
 
+  databases: () => request('/api/admin/databases'),
+  saveDatabaseConfig: (body) => request('/api/admin/databases/config', { method: 'POST', body }),
+  suspendDatabase: (id) => request(`/api/admin/databases/${id}/suspend`, { method: 'POST' }),
+  resumeDatabase: (id) => request(`/api/admin/databases/${id}/resume`, { method: 'POST' }),
+  deleteDatabase: (id) => request(`/api/admin/databases/${id}`, { method: 'DELETE' }),
+  closeDatabaseConnection: (id, pid) => request(`/api/admin/databases/${id}/connections/${pid}`, { method: 'DELETE' }),
+  banDatabase: (id, { reason, everywhere, remove }) => request(`/api/admin/databases/${id}/ban`, { method: 'POST', body: { reason, everywhere, remove } }),
+  unbanDatabase: (accountId) => request(`/api/admin/databases/bans/${accountId}`, { method: 'DELETE' }),
+
   plans: () => request('/api/admin/plans'),
   createPlan: (body) => request('/api/admin/plans', { method: 'POST', body }),
   updatePlan: (id, body) => request(`/api/admin/plans/${id}`, { method: 'PATCH', body }),

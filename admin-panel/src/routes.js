@@ -1,6 +1,6 @@
 import {
   MdDashboard, MdOutlineDns, MdOutlineStorage, MdVerifiedUser,
-  MdBlock, MdHistory, MdSettings, MdPeople, MdDns, MdLayers, MdPayments, MdSpeed, MdBackup, MdGppBad, MdLanguage, MdTune, MdApi, MdFactCheck, MdSupportAgent, MdAdminPanelSettings, MdStorage, MdSettingsBackupRestore, MdHowToReg
+  MdBlock, MdHistory, MdSettings, MdPeople, MdDns, MdLayers, MdPayments, MdSpeed, MdBackup, MdGppBad, MdLanguage, MdTune, MdApi, MdFactCheck, MdSupportAgent, MdAdminPanelSettings, MdStorage, MdSettingsBackupRestore, MdHowToReg, MdTableChart
 } from 'react-icons/md'
 
 // Flat route table, consumed by the sidebar, the command palette and the
@@ -21,6 +21,7 @@ const routes = [
   { name: 'Capacity', path: '/capacity', icon: MdSpeed, group: 'Servers' },
   { name: 'Backups', path: '/backups', icon: MdBackup, group: 'Servers' },
   { name: 'Domains', path: '/domains', icon: MdLanguage, group: 'Servers' },
+  { name: 'Databases', path: '/databases', icon: MdTableChart, group: 'Servers' },
   { name: 'Abuse and UDP', path: '/abuse', icon: MdGppBad, group: 'Safety' },
   { name: 'Bans', path: '/bans', icon: MdBlock, group: 'Safety' },
   { name: 'Activity', path: '/activity', icon: MdHistory, group: 'Safety' },

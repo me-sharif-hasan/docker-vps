@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { Routes, Route, Navigate, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
-  MdAddShoppingCart, MdDashboard, MdHelpOutline, MdHistory, MdLogout, MdNotificationsNone, MdPersonOutline, MdSearch, MdSupportAgent, MdVpnKey
+  MdAddShoppingCart, MdDashboard, MdHelpOutline, MdHistory, MdLogout, MdNotificationsNone, MdPersonOutline, MdSearch, MdStorage, MdSupportAgent, MdVpnKey
 } from 'react-icons/md'
 import { api, getToken, clearToken } from './api/client'
 import useLoad from './components/useLoad'
@@ -19,10 +19,12 @@ import Support from './views/Support'
 import Account from './views/Account'
 import Help from './views/Help'
 import Store from './views/Store'
+import Databases from './views/Databases'
 
 const PAGES = [
   { to: '/', label: 'Overview', icon: MdDashboard },
   { to: '/plans', label: 'Get a server', icon: MdAddShoppingCart },
+  { to: '/database', label: 'Database', icon: MdStorage },
   { to: '/keys', label: 'SSH keys', icon: MdVpnKey },
   { to: '/notifications', label: 'Notifications', icon: MdNotificationsNone },
   { to: '/activity', label: 'Activity', icon: MdHistory },
@@ -122,6 +124,7 @@ function Shell ({ onSignOut }) {
             <Route path="/" element={<Servers me={me} />} />
             <Route path="/servers/:uuid" element={<ServerDetail />} />
             <Route path="/plans" element={<Store onCreated={me.reload} />} />
+            <Route path="/database" element={<Databases />} />
             <Route path="/keys" element={<Keys servers={servers} />} />
             <Route path="/notifications" element={<Notifications notices={me.data?.announcements} onChange={me.reload} />} />
             <Route path="/activity" element={<Activity />} />

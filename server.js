@@ -134,6 +134,9 @@ app.register(adminHostsRoutes)
 app.register(adminDeviceRoutes)
 app.register(appServerRoutes)
 app.register(panelCredentialRoutes)
+app.register(require('./routes/database-routes'))
+app.register(require('./routes/admin-database-routes'))
+app.register(require('./routes/panel-database-routes'))
 
 // Start server
 const start = async () => {
@@ -159,6 +162,7 @@ const start = async () => {
     setTimeout(checkHosts, 20 * 1000).unref()
     setInterval(checkHosts, 2 * 60 * 1000).unref()
     require('./lib/platform/watch').start()
+    require('./lib/platform/databases/sweep').start()
     require('./lib/platform/sweeps').start(15 * 60 * 1000, {
       deleteSaved: (uuid) => persistedLabs.forceDeletePersistedLab(uuid),
       deleteLab: (uuid) => require('./container-manager').destroyContainer(uuid)

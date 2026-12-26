@@ -86,6 +86,17 @@ function applyDefaults (loaded) {
   // and the one that was replaced (kept so a switch can be undone by hand).
   if (!loaded.proxyCandidate || typeof loaded.proxyCandidate !== 'object') loaded.proxyCandidate = null
   if (!loaded.proxyPrevious || typeof loaded.proxyPrevious !== 'object') loaded.proxyPrevious = null
+  // Free user databases (lib/platform/databases). Off until PostgreSQL is set up.
+  if (typeof loaded.databasesEnabled !== 'boolean') loaded.databasesEnabled = false
+  if (typeof loaded.databaseHost !== 'string') loaded.databaseHost = ''
+  if (!Array.isArray(loaded.databaseBans)) loaded.databaseBans = []
+  for (const [k, v] of Object.entries({
+    databaseWarnMb: 5, databaseReadOnlyMb: 8, databaseBlockMb: 20, databaseConnections: 5,
+    databaseBuilderMb: 1024, databaseBuilderConnections: 20, maxDatabases: 200, maxBuilderDatabases: 15, maxDatabasesPerIp: 3,
+    databaseGraceDays: 14, databaseIdleWarnDays: 14, databaseIdleBlockDays: 21, databaseIdleDeleteDays: 30, databaseDumpMaxMb: 25
+  })) {
+    if (!Number.isInteger(loaded[k]) || loaded[k] < 1) loaded[k] = v
+  }
   if (!loaded.oracle || typeof loaded.oracle !== 'object') loaded.oracle = {}
   const o = loaded.oracle
   for (const [k, v] of Object.entries({ address: '', sshUser: '', sshKeyPath: '', knownHostsFile: '', hostKeyFingerprint: '', pendingHostKey: '', pendingFingerprint: '', wgInterface: 'wg0', wgPublicKey: '', wgEndpoint: '', publicIp: '', tunnelPrefix: '10.200.0.', bastionTunnelIp: '10.200.0.1', autoConfigure: false })) {

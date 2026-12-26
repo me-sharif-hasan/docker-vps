@@ -30,6 +30,7 @@ import Admins from '../views/platform/Admins'
 import Recovery from '../views/platform/Recovery'
 import Registered from '../views/platform/Registered'
 import ApiClients from '../views/platform/ApiClients'
+import Databases from '../views/platform/Databases'
 
 const pages = {
   '/': Dashboard,
@@ -49,6 +50,7 @@ const pages = {
   '/backups': Backups,
   '/abuse': Abuse,
   '/domains': Domains,
+  '/databases': Databases,
   '/ops': Ops,
   '/registered': Registered,
   '/recovery': Recovery,
