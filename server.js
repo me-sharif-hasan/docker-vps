@@ -163,6 +163,7 @@ const start = async () => {
     setInterval(checkHosts, 2 * 60 * 1000).unref()
     require('./lib/platform/watch').start()
     require('./lib/platform/databases/sweep').start()
+    require('./lib/platform/databases/backup').start()
     require('./lib/platform/sweeps').start(15 * 60 * 1000, {
       deleteSaved: (uuid) => persistedLabs.forceDeletePersistedLab(uuid),
       deleteLab: (uuid) => require('./container-manager').destroyContainer(uuid)

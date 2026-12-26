@@ -317,6 +317,58 @@ test('admin configuration rejects limits out of order', async () => {
   settings.databaseBuilderMb = 1024
 })
 
+function fakeStorage () {
+  const objects = new Map()
+  const snapshots = require('../lib/snapshot-store')
+  Object.assign(process.env, { R2_ACCOUNT_ID: 'a', R2_ACCESS_KEY: 'b', R2_SECRET_KEY: 'c', R2_BUCKET: 'd', LABS_DATA_KEY: 'test-data-key' })
+  snapshots._setClientFactory(() => ({
+    async send (command) {
+      const { Key } = command.input
+      if (command.constructor.name === 'DeleteObjectCommand') objects.delete(Key)
+      return { ContentLength: objects.get(Key)?.length }
+    }
+  }), async (_client, { Key, Body }) => {
+    const chunks = []
+    for await (const chunk of Body) chunks.push(chunk)
+    objects.set(Key, Buffer.concat(chunks))
+  })
+  return objects
+}
+
+test('one encrypted copy per database, replaced daily and removed with it', async () => {
+  reset()
+  const backup = require('../lib/platform/databases/backup')
+  const { readArchive } = require('../lib/dr/archive')
+  const { Readable } = require('stream')
+  const objects = fakeStorage()
+  const { database } = await make()
+  const now = Date.now()
+  assert.deepEqual(await backup.tick(now), { saved: 1, failed: 0 })
+  assert.deepEqual(await backup.tick(now + 3600_000), { saved: 0, failed: 0 })
+  assert.deepEqual(await backup.tick(now + DAY), { saved: 1, failed: 0 })
+  assert.deepEqual([...objects.keys()], [backup.keyOf(database)])
+  const { meta, payload } = await readArchive(backup.passphrase(), Readable.from([objects.get(backup.keyOf(database))]))
+  const chunks = []
+  for await (const chunk of payload) chunks.push(chunk)
+  assert.equal(meta.name, database)
+  assert.equal(Buffer.concat(chunks).toString(), 'dump')
+  await databases.remove(await owner(), database)
+  assert.equal(objects.size, 0)
+})
+
+test('a failed dump keeps the previous copy', async () => {
+  reset()
+  const backup = require('../lib/platform/databases/backup')
+  const objects = fakeStorage()
+  const { database } = await make()
+  const now = Date.now()
+  await backup.tick(now)
+  const before = objects.get(backup.keyOf(database))
+  setDumper(async () => { throw new Error('pg_dump failed') })
+  assert.deepEqual(await backup.tick(now + DAY), { saved: 0, failed: 1 })
+  assert.equal(objects.get(backup.keyOf(database)), before)
+})
+
 test('the adapter refuses names and passwords it did not generate', async () => {
   const sent = []
   class Client {
