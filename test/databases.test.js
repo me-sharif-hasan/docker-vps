@@ -46,6 +46,7 @@ function fakeServer () {
     },
     async drop (name) { dbs.delete(name) },
     async setPassword () {},
+    async appLogin ({ name, enabled }) { dbs.get(name).appLogin = enabled },
     async setConnectionLimit (name, limit) { dbs.get(name).limit = limit },
     async setReadOnly (name, on) { dbs.get(name).readOnly = on },
     async setLogin (name, on) { dbs.get(name).login = on },
@@ -89,7 +90,7 @@ const subscribe = (deviceId) => settings.subscriberDeviceIds.push(deviceId)
 
 test('creating needs a Google account and accepted terms', async () => {
   reset()
-  assert.equal((await post('/labs/databases/create', { deviceId: 'dev-1' })).status, 400)
+  assert.equal((await post('/labs/databases/create', { deviceId: 'dev-1' })).status, 403)
   assert.equal((await post('/labs/databases/create', { deviceId: 'dev-1', idToken: 's|a@example.test', acceptTerms: false })).status, 400)
   const { body } = await post('/labs/databases/create', { deviceId: 'dev-1', idToken: 's|a@example.test', acceptTerms: true })
   assert.match(body.data.database, /^db_[0-9a-f]{12}$/)
@@ -382,4 +383,46 @@ test('the adapter refuses names and passwords it did not generate', async () => 
   assert.equal(sent.length, 0)
   await admin.create({ name: 'db_0123456789ab', password: 'a'.repeat(32), connectionLimit: 5 })
   assert.match(sent.join('\n'), /REVOKE CONNECT, TEMPORARY ON DATABASE "db_0123456789ab" FROM PUBLIC/)
+})
+
+test('a linked phone gets its own login without changing the owner password', async () => {
+  const fake = reset()
+  const { database, password } = await make()
+  const { body } = await post('/labs/databases/app-login', { deviceId: 'dev-1', id: database })
+  assert.equal(body.data.username, `${database}_app`)
+  assert.notEqual(body.data.password, password)
+  assert.equal(fake.dbs.get(database).appLogin, true)
+  assert.equal((await post('/labs/databases/app-login', { deviceId: 'stranger', id: database })).status, 404)
+})
+
+test('the connected Google account is offered again without a new sign-in', async () => {
+  reset()
+  const { database } = await make()
+  await databases.remove(await owner(), database)
+  const listed = await post('/labs/databases', { deviceId: 'dev-1' })
+  assert.equal(listed.body.data.connectedEmail, 'd•••@example.test')
+  const made = await post('/labs/databases/create', { deviceId: 'dev-1', acceptTerms: true })
+  assert.match(made.body.data.database, /^db_/)
+  assert.equal((await post('/labs/databases/create', { deviceId: 'nobody', acceptTerms: true })).status, 403)
+})
+
+test('disconnecting lets the phone use another Google account, even with the same purchase', async () => {
+  reset()
+  verifiedEntitlements.set('dev-1', { purchaseToken: 'token-1' })
+  const first = accounts.ensureForDevice('dev-1', 'token-1')
+  require('../lib/platform/credentials').linkGoogle(first.accountId, { sub: 'old', email: 'old@example.test' })
+  const other = { deviceId: 'dev-1', idToken: 'new|new@example.test', acceptTerms: true }
+  assert.equal((await post('/labs/databases/create', other)).status, 400)
+  const cleared = await post('/labs/databases/disconnect', { deviceId: 'dev-1' })
+  assert.equal(cleared.body.data.connectedEmail, null)
+  assert.equal((await post('/labs/databases/create', other)).status, 200)
+  const now = accounts.ensureForDevice('dev-1', 'token-1')
+  assert.notEqual(now.accountId, first.accountId)
+  assert.equal(accounts.getById(first.accountId).googleSub, 'old')
+})
+
+test('a phone with a database cannot disconnect its account', async () => {
+  reset()
+  await make()
+  assert.equal((await post('/labs/databases/disconnect', { deviceId: 'dev-1' })).status, 409)
 })

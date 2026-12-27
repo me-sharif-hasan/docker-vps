@@ -19,14 +19,19 @@ module.exports = async function databaseRoutes (app) {
   const owner = (r) => databases.appOwner(r.body.deviceId, r.body.idToken)
   const listing = async (r) => {
     const who = await owner(r)
-    return { available: databases.isAvailable(), tier: tierOf(who.accountId, [who.deviceId]), items: databases.list(who) }
+    return { available: databases.isAvailable(), tier: tierOf(who.accountId, [who.deviceId]), items: databases.list(who), connectedEmail: databases.connectedEmail(r.body.deviceId) }
   }
 
   route('/labs/databases', 30, body(), listing)
-  route('/labs/databases/create', 3, body({ idToken, acceptTerms: { type: 'boolean' } }, {}), (r) => databases.createFromApp({
+  route('/labs/databases/create', 3, body({}, { idToken, acceptTerms: { type: 'boolean' } }), (r) => databases.createFromApp({
     ...r.body, ip: r.ip, purchaseToken: svc.purchaseTokenFor(r.body.deviceId)
   }))
   route('/labs/databases/password', 5, body({ id }), async (r) => databases.resetPassword(await owner(r), r.body.id))
+  route('/labs/databases/app-login', 10, body({ id }), async (r) => databases.appLogin(await owner(r), r.body.id))
+  route('/labs/databases/disconnect', 5, body(), async (r) => {
+    databases.disconnect(r.body.deviceId)
+    return listing(r)
+  })
   route('/labs/databases/restore', 5, body({ id }), async (r) => databases.restore(await owner(r), r.body.id))
   route('/labs/databases/backup', 3, body({ id }), async (r) => {
     await databases.emailBackup(await owner(r), r.body.id)
